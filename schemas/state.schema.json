@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chaitu237/Ship-without-me/schemas/state.schema.json",
+  "title": "Ship-without-me Run State",
+  "type": "object",
+  "required": ["schema_version", "mode", "profile", "current_phase", "updated_at"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "mode": { "type": "string", "enum": ["without-me", "with-me", "check"] },
+    "profile": { "type": "string", "enum": ["spike", "standard", "strict"] },
+    "current_phase": {
+      "type": "string",
+      "enum": ["phase-0-framing", "phase-1-plan", "phase-2-build", "phase-3-verify", "phase-4-report", "complete"]
+    },
+    "failure_condition": { "type": "string", "minLength": 1 },
+    "selected_skills": { "type": "array", "items": { "type": "string" } },
+    "last_verified_commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "completion_state": {
+      "type": "string",
+      "enum": ["in-progress", "done", "done, gaps logged", "blocked"]
+    },
+    "open_critical_gaps": { "type": "array", "items": { "type": "string" } },
+    "waivers_added": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "ruleId", "reason", "approved"],
+        "properties": {
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "ruleId": { "type": "string" },
+          "reason": { "type": "string" },
+          "approved": { "type": "boolean" }
+        }
+      }
+    },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

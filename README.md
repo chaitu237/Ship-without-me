@@ -1,5 +1,9 @@
 # Ship-without-me
 
+> This checkout is a `1.0.0-rc.0` release candidate. The npm `latest` package can be an
+> older release; to try these changes before publication, run `node cli/detect.mjs --help`
+> from this checkout or install its packed tarball locally.
+
 **Ship apps from limited context.** Skills that derive the right answer instead of listing
 options, and a checker that needs no model.
 
@@ -13,14 +17,14 @@ Most AI-built apps work and still are not launchable. Blank link previews. Defau
 titles. No privacy page. A demo login that leaks. An "AI feature" that is a text box.
 A form that loses twenty minutes of typing on a validation error.
 
-This closes that gap two ways: **32 agent skills** that decide correctly instead of listing
-options, and **`ship detect`** — a launch-readiness checker with no model, no API key, and
-no dependencies.
+This approaches that gap with **35 agent skills** for product decisions and **`ship detect`**,
+a zero-dependency static and URL smoke checker. It needs no model or API key. A clean
+detector run is not proof that an application is secure or ready to launch.
 
-Three of those skills run for every product — what is this, what proves it works, how a
-phase is run and reviewed. The other 32 are selected by what is true about *this* product,
-so a local music player does not get a login screen and a marketing page it never needed,
-and a CLI does not get a theme.
+The registry contains three core skills, 30 conditional skills, and two orchestrators.
+Conditional skills are selected by what is true about *this* product, so a local music
+player does not get a login screen and a marketing page it never needed, and a CLI does
+not get a theme.
 
 ---
 
@@ -33,19 +37,20 @@ and a CLI does not get a theme.
 /plugin install ship@ship-without-me
 ```
 
-Then `/ship-without-me`, `/ship-with-me`, and `/ship-check` are available, and the 30
-supporting skills load on demand.
+The plugin includes `/ship-without-me`, `/ship-with-me`, and `/ship-check`, with supporting
+skills available on demand.
 
 ### Any agent that reads `AGENTS.md`
 
 Cursor, Windsurf, Cline, Kiro, Zed, Copilot, Amp, Jules and others read a root-level
-instruction file. Copy one file into your project and you have the whole ruleset:
+instruction file. For a lightweight instruction layer, copy:
 
 ```bash
 curl -O https://raw.githubusercontent.com/chaitu237/Ship-without-me/main/AGENTS.md
 ```
 
-Per-host rule files (`.cursor/rules/`, `.clinerules/`, `.kiro/steering/`, `.windsurf/rules/`,
+The full skills and product guidance require the repository or a supported plugin install;
+the single file alone is not the complete pack. Per-host rule files (`.cursor/rules/`, `.clinerules/`, `.kiro/steering/`, `.windsurf/rules/`,
 `.github/copilot-instructions.md`) are in the repo if you prefer them. All are generated
 from `AGENTS.md`, so they never disagree with it. See
 [docs/portability.md](docs/portability.md).
@@ -59,7 +64,7 @@ npx ship-without-me detect --url https://your-app.com
 No account, no token, no install step. Add it to CI the same way:
 
 ```yaml
-- uses: actions/setup-node@v4
+- uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
   with: { node-version: 22 }
 - run: npx ship-without-me detect --strict
 ```
@@ -85,7 +90,7 @@ npx ship-without-me detect --help
 ```
 
 That should print the rule groups. In an agent, ask it to *"list the ship skills you can
-see"* — you should get 32.
+see"* — this repository contains 35 skill directories.
 
 ## The two ways to build
 
@@ -97,9 +102,10 @@ You give a prompt and leave.
 /ship-without-me a job-tracking app for a car repair shop
 ```
 
-It decides everything — theme, accent, modules, schema, auth, stack — builds, deploys,
-verifies, and hands back a log of every decision it made alone. It never asks a question.
-It never spends money, sends messages, or publishes anything without you.
+The skill guides the host agent to derive the product shape, build a first-value loop,
+verify it, and record its decisions. Host capabilities and user authorization determine
+whether deployment or any other external action is possible. A materially ambiguous brief
+can require a resumable stop rather than a guess.
 
 The three properties that make an unattended run trustworthy: every decision is
 **defaulted rather than invented**, every decision is **written down with its reason**, and
@@ -137,7 +143,8 @@ your brand colour is.
 
 ## `ship detect`
 
-A deterministic checker. 51 rules, zero dependencies, runs in about a second.
+A deterministic, zero-dependency checker. Rules are heuristics, and uncovered surfaces are
+reported as not checked. The skills have not all been behaviorally evaluated.
 
 ```bash
 npx ship-without-me detect                       # auto-detects the repo and the URL
@@ -145,7 +152,17 @@ npx ship-without-me detect --url https://…       # check a deployed site
 npx ship-without-me detect --rules launch,api    # one group
 npx ship-without-me detect --json                # for CI
 npx ship-without-me detect --strict              # warnings fail too
+npx ship-without-me detect --changed --base main  # local changes and commits since base
+npx ship-without-me verify-claims                # lint claims; does not run commands
 ```
+
+`ship init` creates local run state without overwriting an existing run. `ship doctor` and
+`ship report` inspect it; `ship skill-new <slug>` creates a starting skill and case.
+`--sarif` and `--format github` provide machine-readable findings. A `.shiprc.json` can
+set `maxDepth`, `profile` (`spike`, `standard`, or `strict`), `disabledRules`, and
+relative path-prefix `ignore` entries. A strict profile applies strict mode. In a Git
+checkout, tracked files and unignored untracked files are scanned; symlinks are skipped.
+For `--changed --base <revision>`, the base revision must exist in the local clone.
 
 ```text
 ship detect  repo · https://example.com
@@ -167,7 +184,9 @@ Waive any rule inline, with a reason:
 <!-- ship-disable no-h1: intentional SPA shell, prerender covers the landing route -->
 ```
 
-Exit codes: `0` clean · `1` failures · `2` nothing to check. Full rule reference in
+Strict mode requires local waivers to match a reviewed baseline, recorded with
+`ship baseline-waivers --approve`. The baseline is a record, not proof of who approved it.
+Exit codes: `0` clean · `1` findings · `2` usage or nothing to check · `3` unapproved waiver. Full rule reference in
 [docs/rules.md](docs/rules.md).
 
 ---
@@ -282,11 +301,11 @@ Authoring rules: [`skills/AUTHORING.md`](skills/AUTHORING.md).
 **Decide, don't dither.** Every choice has a default. An agent that asks you to pick a
 shade of blue has failed.
 
-**Verify, don't assert.** Every skill ends in a runnable check. "Done" means a command
-exited zero.
+**Verify, don't assert.** Choose evidence that exercises the actual claim. A command's exit
+status alone does not prove a product is usable, secure, or complete.
 
-**Rules don't need a model.** Anything expressible as a rule lives in `ship detect`,
-running in milliseconds for free. The model is reserved for judgement.
+**Rules don't need a model.** `ship detect` runs its implemented heuristics without a model.
+Some questions require targeted tests or human judgement.
 
 **Three modules, not six.** A focused v1 gets used. A sprawling one becomes six
 half-finished screens.
@@ -303,11 +322,11 @@ cost near 1,200 tokens instead of 2,500.
 ## Repository layout
 
 ```text
-skills/               32 skill folders, one SKILL.md each
+skills/               35 skill folders, one SKILL.md each
   registry.json       generated routing table — which property turns each skill on
   AUTHORING.md        the standard every skill is held to, enforced in CI
   <skill>/eval/       cases.jsonl — what the skill claims, made testable
-cli/detect.mjs        the checker: 51 rules, zero dependencies
+cli/detect.mjs        the checker and command entry point, zero dependencies
 commands/             slash commands — .md (Claude Code) + .toml (Gemini CLI)
 scripts/              generators and validators, all run by `npm test`
 docs/
@@ -334,6 +353,7 @@ Nothing in this repo is hand-copied. The per-host rule files are generated from
 | [docs/portability.md](docs/portability.md) | your agent is not listed above |
 | [docs/generalization.md](docs/generalization.md) | you want to know why a skill was or was not selected |
 | [docs/evaluation.md](docs/evaluation.md) | you want to measure whether a skill works |
+| [Detector fixture and FleetLedger example](docs/comparative-demo.md) | you want to run the examples and see what has been verified |
 | [skills/AUTHORING.md](skills/AUTHORING.md) | you are writing or editing a skill |
 | [CONTEXT.md](CONTEXT.md) | you are unsure which word this project uses |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | you are opening a pull request |

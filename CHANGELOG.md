@@ -6,6 +6,16 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Release candidate
+
+- Integrated the detector-hardening work from pull request #6 while preserving the existing
+  detector's rule groups. Added targeted checks for newer token shapes, untrusted tenant
+  inputs, security-header values, accessibility, and short PIN guidance.
+- Added local run state, claim-table lint, strict waiver baselines, changed-file scanning,
+  SARIF and GitHub annotation output. Claim lint does not authenticate command output.
+- The release candidate has 35 skill directories and a case file for each. The eval
+  validator checks case structure; it does not establish agent performance.
+
 ### Fixed
 
 - Waiver comments are scoped to the file or fetched URL they appear in, and the comment
@@ -33,9 +43,8 @@ All notable changes to this project are documented here. Format follows
 
 ### Not yet done
 
-- Neither orchestrator has been run end to end against a real project. The detector is
-  self-tested against fixtures; the `/ship-with-me` interview and the wave pipeline are not
-  yet exercised. Treat `0.1.0` as pre-release until they are.
+- The detector is self-tested against fixtures, but skill-level behavioral evaluations,
+  host compatibility, and the complete unattended product workflow remain incomplete.
 
 ## [0.5.0]
 

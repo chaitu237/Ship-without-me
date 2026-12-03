@@ -1,0 +1,1 @@
+{"id":"cli-surface-01","situation":"A CI job pipes a noninteractive command’s JSON output to jq with no terminal attached.","expect":{"branch":"Avoid interactive prompts and keep machine-readable stdout free of logs.","because":"A prompt can hang CI and log text makes JSON unparsable."},"forbid_symptoms":[],"artifact_rules":[]}

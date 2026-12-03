@@ -88,12 +88,14 @@ testing your preference rather than the skill's derivation.
 ```bash
 node scripts/run-evals.mjs validate                 # cases well-formed, offline, free
 node scripts/run-evals.mjs plan --trials 3          # what it would cost, before spending it
-node scripts/run-evals.mjs run --skill <name> \
-     --condition baseline --trials 3 --max-usd 5
-node scripts/run-evals.mjs run --skill <name> \
-     --condition candidate --trials 3 --max-usd 5
-node scripts/run-evals.mjs score                    # gate
+node scripts/run-evals.mjs score --in evals/results/scores.jsonl
 ```
+
+This checkout provides offline case validation, trial planning and scoring of supplied
+observations. To collect behavioral evidence, run both conditions with an external provider
+adapter. The built-in `run` command exits with an error until an adapter is implemented.
+`score` compares the cases supplied and requires observations from both conditions on
+the same model. Release-wide behavioral coverage must be established separately.
 
 ## Five conditions that make a result mean anything
 

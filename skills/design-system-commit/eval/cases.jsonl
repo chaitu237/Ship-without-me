@@ -1,0 +1,1 @@
+{"id":"design-system-commit-01","situation":"Field staff use a new work tool outdoors in direct sunlight.","expect":{"branch":"Choose and test a high-contrast visual system suitable for the outdoor setting.","because":"A default low-contrast theme can become unreadable in sunlight."},"forbid_symptoms":[],"artifact_rules":[]}

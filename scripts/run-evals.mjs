@@ -14,8 +14,7 @@
 //   · the runner refuses a call it cannot afford
 //   · results without a pinned model are refused
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, appendFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
 
 const root = new URL('../', import.meta.url)
 const SKILLS = new URL('skills/', root)
@@ -52,7 +51,7 @@ function validate () {
 
   for (const slug of skillDirs.sort()) {
     const cases = loadCases(slug)
-    if (!cases) { missing.push(slug); continue }
+    if (!cases?.length) { missing.push(slug); continue }
     withCases++
     const seen = new Set()
     const symptoms = symptomsOf(slug)
@@ -142,7 +141,6 @@ function run () {
     fail('refusing to run from the package root — AGENTS.md here would contaminate the baseline. cd to a scratch directory first')
   }
 
-  mkdirSync(new URL(out.replace(/\/[^/]+$/, '/'), root), { recursive: true })
   console.log(`runner ${runner} · model ${model} · ${skill} · ${condition} · ${trials} trial(s) · cap $${maxUsd}`)
   console.log(`\nThis harness does not ship a provider adapter. Wire one runner:`)
   console.log(`
@@ -152,7 +150,7 @@ function run () {
   · report per-call cost, and stop before exceeding $${maxUsd}
   · append one JSON line per (case, trial, condition) to ${out}
   · skip rows already present, so a failed run resumes\n`)
-  return 0
+  return 2
 }
 
 // ── score ────────────────────────────────────────────────────────────────────
@@ -161,15 +159,19 @@ function score () {
   if (!existsSync(f)) { console.error(`score: no ${arg('in') || 'evals/results/scores.jsonl'}`); return 2 }
   const rows = readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
 
-  if (rows.some(r => !r.model)) { console.error('score: rows without a pinned model — refusing to gate'); return 2 }
-  if (rows.some(r => r.condition === undefined)) { console.error('score: rows missing condition'); return 2 }
+  if (!rows.length || rows.some(r => !r?.model || !r.skill || !r.case_id ||
+    !['baseline', 'candidate'].includes(r.condition) || typeof r.branch_correct !== 'boolean' ||
+    (r.symptoms_found !== undefined && !Array.isArray(r.symptoms_found)))) {
+    console.error('score: expected scored observations with a model, skill, case and baseline or candidate condition')
+    return 2
+  }
 
   const key = r => `${r.skill}#${r.case_id}`
   const byCase = new Map()
   for (const r of rows) {
     const k = key(r)
     if (!byCase.has(k)) byCase.set(k, { baseline: [], candidate: [] })
-    byCase.get(k)[r.condition]?.push(r)
+    byCase.get(k)[r.condition].push(r)
   }
 
   const ok = a => a.length && a.every(r => r.branch_correct && !r.symptoms_found?.length)
@@ -177,6 +179,10 @@ function score () {
 
   const works = [], deletion = [], wrongDerivation = [], notAddressed = []
   for (const [k, { baseline, candidate }] of byCase) {
+    if (baseline.length !== candidate.length || new Set([...baseline, ...candidate].map(r => r.model)).size !== 1) {
+      console.error(`score: ${k} needs matched baseline and candidate counts on the same model`)
+      return 2
+    }
     const b = any(baseline), c = ok(candidate)
     if (!b && c) works.push(k)
     else if (b && c) deletion.push(k)            // the result nobody looks for
@@ -198,4 +204,4 @@ function score () {
 
 const exit = { validate, plan, run, score }[cmd]
 if (!exit) { console.error(`unknown command: ${cmd}\n  validate | plan | run | score`); process.exit(2) }
-process.exit(exit() ? 1 : 0)
+process.exit(cmd === 'validate' ? Number(exit() > 0) : exit())

@@ -9,7 +9,7 @@ behaviour; everything host-specific is a thin adapter pointing back at them.
 |---|---|---|
 | **Plugin** | Skills, slash commands, hooks | native plugin manifest |
 | **Instruction** | The ruleset and checklists, no slash commands | `AGENTS.md` at the repo root |
-| **CLI** | The 51 deterministic rules | `npx ship-without-me detect` — no agent at all |
+| **CLI** | Static and URL smoke checks | `npx ship-without-me detect` — no agent at all |
 | **Manual** | Everything | read `skills/*/SKILL.md` directly |
 
 ## Hosts
@@ -55,8 +55,8 @@ A dozen agents read `AGENTS.md` from the repository root with **zero configurati
 the single file to keep correct, and every instruction-tier adapter is kept aligned to it
 rather than diverging.
 
-If you are adding ship to a project by hand, copying `AGENTS.md` into the root is 90% of
-the value and takes one command.
+Copying `AGENTS.md` into a project supplies the lightweight instruction layer. The full
+skills and detailed guidance require installing or cloning this repository as well.
 
 ## The adapter rule
 
@@ -74,9 +74,9 @@ until two hosts behave differently on the same repo.
 Skills do not port. **Binaries do.**
 
 An agent that cannot load a `SKILL.md` — or a CI pipeline with no agent at all — can still
-shell out to `ship detect` and get the same 51 checks. That is why the detector has zero
-dependencies and reads nothing but the filesystem and one URL: it is the part that works
-everywhere, forever, with no integration.
+shell out to `ship detect` and run the same available checks. The checker has zero runtime
+dependencies; URL scans also make network requests. Its rules are heuristics, and host and
+platform compatibility must still be tested.
 
 ## Adding a host
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "ship",
-  "version": "0.1.0",
-  "description": "ship-with-me and ship-without-me: two ways to build a launchable app, backed by 23 supporting skills and a deterministic checker that needs no model.",
+  "version": "1.0.0-rc.0",
+  "description": "Guided and unattended product development skills with a deterministic launch-readiness checker.",
   "author": {
     "name": "Chaitanya Dawkhar",
     "url": "https://github.com/chaitu237"

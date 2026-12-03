@@ -1,0 +1,1 @@
+{"id":"feed-and-social-01","situation":"A public community feed is about to accept posts and mentions from strangers.","expect":{"branch":"Design reporting, moderation and notification controls alongside posting.","because":"Abuse and unwanted alerts are predictable launch behaviors rather than post-launch polish."},"forbid_symptoms":[],"artifact_rules":[]}

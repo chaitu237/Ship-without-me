@@ -1,0 +1,1 @@
+{"id":"payments-billing-01","situation":"A payment provider delivers the same successful payment webhook twice after a timeout.","expect":{"branch":"Verify the webhook and make fulfillment idempotent for the payment event.","because":"Duplicate webhook delivery must not duplicate provisioning or charging."},"forbid_symptoms":[],"artifact_rules":[]}

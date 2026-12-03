@@ -1,0 +1,1 @@
+{"id":"layout-patterns-01","situation":"A dispatcher scans a dense table of active jobs many times per day.","expect":{"branch":"Choose a compact scanning layout with clear grouping and a consistent left edge.","because":"Reading-oriented empty space slows repeated scanning of operational rows."},"forbid_symptoms":[],"artifact_rules":[]}

@@ -1,0 +1,1 @@
+{"id":"ship-with-me-01","situation":"The user provides a screenshot that clearly shows the desired primary brand color.","expect":{"branch":"Extract the color from the reference and reserve questions for choices the reference does not resolve.","because":"Asking for a visible fact wastes the user’s time and ignores the reference."},"forbid_symptoms":[],"artifact_rules":[]}

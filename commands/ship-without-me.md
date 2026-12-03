@@ -1,13 +1,11 @@
 ---
-description: Build and deploy an app from one prompt, with no further input, logging every decision
-argument-hint: <what to build>
+description: Derive the product shape, build the first-value loop, and verify with ship detect without pausing for routine questions.
 ---
 
-Invoke the `ship-without-me` skill and follow it exactly.
+Invoke the `ship-without-me` skill (`skills/ship-without-me/SKILL.md`).
 
-The user's brief: $ARGUMENTS
-
-You may not ask questions. Every decision has a default — take it, log it in
-`.ship/DECISIONS.md` with its reason, and keep moving. Verify with `ship detect --strict`
-before claiming anything is done, and lead your final report with what needs their
-attention rather than what went well.
+- Derive the minimal product shape first—do not scaffold auth, billing, or landing pages the brief did not ask for.
+- Take sensible defaults without asking routine questions; log every architectural decision and rationale in `.ship/DECISIONS.md`.
+- Maintain `.ship/state.json` at phase boundaries so interrupted runs resume cleanly.
+- Before claiming completion, run applicable tests and `ship detect --strict --plain`; `ship verify-claims --plain` lints the evidence table but does not authenticate it. Do not insert new `ship-disable` waivers.
+- Lead the final report with what needs the user's attention first (open gaps, `unverified (env-blocked)` items) rather than what went well.

@@ -10,7 +10,7 @@
     {
       "name": "ship",
       "displayName": "ship-with-me / ship-without-me",
-      "description": "Two orchestrators and 23 supporting skills that derive the right answer instead of listing options, plus a zero-dependency launch-readiness checker.",
+      "description": "Two orchestrators, supporting product skills and a zero-dependency launch-readiness checker.",
       "source": "./",
       "category": "development",
       "keywords": [

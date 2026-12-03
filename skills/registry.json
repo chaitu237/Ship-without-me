@@ -12,7 +12,7 @@
       "provides": [
         "account journey"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "app-shell-composition": {
       "description": "Use when building the logged-in surface of an app with more than one module, or when the app feels like several different apps stitched together.",
@@ -22,7 +22,7 @@
       "provides": [
         "persistent surface"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "backend-api-design": {
       "description": "Use when creating server routes, when a second client is about to consume an endpoint, or when the frontend and backend disagree about a contract.",
@@ -35,7 +35,7 @@
       "provides": [
         "http surface"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "cli-surface": {
       "description": "Use when building a command-line tool, or any deliverable reached through argv/stdin/ stdout/exit code rather than a browser. Use when a build with a `bin` field is about to get a theme, a viewport, or a login screen.",
@@ -45,7 +45,7 @@
       "provides": [
         "cli conventions"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "continuous-media": {
       "description": "Use whenever audio or video plays, records, or streams — players, podcasts, voice notes, video lessons, calls. Use when there is a queue, a progress bar, a seek control, or playback that must survive navigation.",
@@ -62,12 +62,12 @@
         "playback",
         "queue"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "core-interaction-contract": {
       "description": "Use before choosing architecture on any build, and whenever success cannot be judged from a static page — playback, editing, capture, live sessions, background runs. Use when a build \"passed\" but the thing it exists to do was never observed working.",
       "core": true,
-      "has_eval": false
+      "has_eval": true
     },
     "database-schema": {
       "description": "Use before writing or changing a schema, when deciding whether something is one table or two, when a query is slow, or when a column has to change in production.",
@@ -87,7 +87,7 @@
       "provides": [
         "environment parity"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "deployment-hardening": {
       "description": "Use before real users depend on a deploy, or when asking whether something is production ready.",
@@ -97,7 +97,7 @@
       "provides": [
         "hardened deploy"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "design-system-commit": {
       "description": "Use before the first UI component exists, or when an interface looks generic, unstyled, or like every other AI-generated app.",
@@ -107,7 +107,7 @@
       "provides": [
         "design tokens"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "feed-and-social": {
       "description": "Use when one user's content will appear on another user's screen — a feed, a timeline, a community, a forum, comments, or any user-generated content.",
@@ -117,7 +117,7 @@
       "provides": [
         "social graph"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "field-ops-mobile": {
       "description": "Use when the people using this work away from a desk — on a road, a farm, a site, or a shop floor — or when connectivity, sunlight, gloves, or shared devices are part of the situation.",
@@ -127,7 +127,7 @@
       "provides": [
         "field surface"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "forms-and-validation": {
       "description": "Use when building or fixing any form, when users abandon one partway through, when input is lost on an error, or when duplicate records appear.",
@@ -137,7 +137,7 @@
       "provides": [
         "input surface"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "frontend-architecture": {
       "description": "Use when starting a frontend, when state has become tangled or duplicated, when the app refetches on every navigation, or when one change re-renders everything.",
@@ -147,7 +147,7 @@
       "provides": [
         "client state ownership"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "grounded-ai-feature": {
       "description": "Use when an LLM's output will be shown to a user or acted on, when answers vary between runs, or when the model asserts things that are not true.",
@@ -157,7 +157,7 @@
       "provides": [
         "grounded output"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "identity-access-decision": {
       "description": "Use before adding login, accounts, roles, or tenancy to anything, and whenever a build is about to include auth by default. Use when deciding whether a product needs identity at all, and which boundary is the smallest one that satisfies the reason.",
@@ -177,7 +177,7 @@
       "provides": [
         "day-one content"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "landing-composition": {
       "description": "Use when building or fixing a public landing page, when visitors arrive and do not sign up, or when the page reads as generic.",
@@ -197,7 +197,7 @@
       "provides": [
         "layout archetype"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "legal-and-consent": {
       "description": "Use before a public launch, before connecting a payment provider, before app-store submission, or when data-protection obligations come up.",
@@ -208,7 +208,7 @@
       "provides": [
         "consent record"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "library-surface": {
       "description": "Use when building a library, SDK, or package published for other code to import — no application, no UI, no deployment. Use when a build with no `bin` field and no server is about to get a theme, a landing page, or a database.",
@@ -218,7 +218,7 @@
       "provides": [
         "library conventions"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "list-and-table": {
       "description": "Use when a screen shows many records, when users ask to export data instead of working in the app, or when a list becomes slow or unusable on a phone.",
@@ -228,7 +228,7 @@
       "provides": [
         "list surface"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "onboarding-first-run": {
       "description": "Use when designing what happens immediately after signup, or when users sign up and do not come back.",
@@ -238,7 +238,7 @@
       "provides": [
         "first run"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "payments-billing": {
       "description": "Use before charging anyone real money, when a subscription has to renew, change, or fail, or when refunds, invoices, tax, or payouts are involved.",
@@ -248,7 +248,7 @@
       "provides": [
         "billing"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "phase-execution": {
       "description": "Use when running a build phase that will be reviewed, dispatching builders or reviewers, or deciding whether a phase is done. Use when a review needs to count as independent evidence, or when a phase may be re-run.",
@@ -268,7 +268,7 @@
       "provides": [
         "regional norms"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "rescue-existing-project": {
       "description": "Use when handed a project that is half-finished, broken, undocumented, or inherited from someone else, or when nobody can say what currently works.",
@@ -278,7 +278,7 @@
       "provides": [
         "ground truth"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "runtime-engine-state": {
       "description": "Use whenever the browser or device owns state your UI displays — audio, video, camera, microphone, geolocation, canvas, workers, bluetooth, WebRTC, native bridges. Use when playback, capture, or a permission-gated device is involved, or when UI and hardware disagree.",
@@ -288,7 +288,7 @@
       "provides": [
         "runtime ownership"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "ship-ready-audit": {
       "description": "Use before sharing or launching anything publicly, when a shared link renders as a blank card, or when a site is invisible to search engines.",
@@ -298,17 +298,17 @@
       "provides": [
         "launch surface"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "ship-with-me": {
       "description": "Use when the user wants to build an app and has references to work from — a screenshot, a competitor URL, a brand guide, an existing repo, or a written spec.",
       "orchestrator": true,
-      "has_eval": false
+      "has_eval": true
     },
     "ship-without-me": {
-      "description": "Use when the user wants a complete app built and deployed from a single prompt with no further input from them, or says to just build it and not ask questions.",
+      "description": "Use when a user requests an unattended build from a brief, with decisions and verification recorded.",
       "orchestrator": true,
-      "has_eval": false
+      "has_eval": true
     },
     "states-and-feedback": {
       "description": "Use when a screen fetches or changes data, when an app feels broken with no obvious error, when a new user sees a blank screen, or before adding a confirmation dialog.",
@@ -318,7 +318,7 @@
       "provides": [
         "async states"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "tenant-auth-demo": {
       "description": "Use when more than one customer's data will live in the same database, when adding login or roles, or when strangers should be able to try the app without signing up.",
@@ -332,7 +332,7 @@
         "tenant isolation",
         "demo access"
       ],
-      "has_eval": false
+      "has_eval": true
     },
     "vertical-business-os": {
       "description": "Use when building an all-in-one operations platform for one specific trade, or when a request names three or more operational modules at once.",
@@ -342,7 +342,7 @@
       "provides": [
         "ops modules"
       ],
-      "has_eval": false
+      "has_eval": true
     }
   }
 }

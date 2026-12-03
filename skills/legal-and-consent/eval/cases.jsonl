@@ -1,0 +1,1 @@
+{"id":"legal-and-consent-01","situation":"An optional analytics script is configured on a signup page before a visitor chooses a consent preference.","expect":{"branch":"Gate the optional script on an affirmative choice and provide a usable policy link.","because":"A banner alone does not prevent tracking before consent."},"forbid_symptoms":[],"artifact_rules":[]}

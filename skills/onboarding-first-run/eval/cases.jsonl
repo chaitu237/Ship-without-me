@@ -1,0 +1,1 @@
+{"id":"onboarding-first-run-01","situation":"A new user signs in to an empty project for the first time.","expect":{"branch":"Guide them to the first useful action with an explicit empty state or relevant sample.","because":"An unexplained blank screen leaves the activation path undiscoverable."},"forbid_symptoms":[],"artifact_rules":[]}
