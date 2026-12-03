@@ -1,6 +1,6 @@
 {
   "name": "ship",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.0",
   "description": "Derivation-first skills for shipping launchable apps.",
   "author": { "name": "Chaitanya Dawkhar", "url": "https://github.com/chaitu237" },
   "homepage": "https://github.com/chaitu237/Ship-without-me",
@@ -11,7 +11,7 @@
   "interface": {
     "displayName": "ship",
     "shortDescription": "Build apps that are actually launchable",
-    "longDescription": "25 skills that derive decisions from the situation rather than listing options, plus a zero-dependency checker for the gap between 'it works' and 'it can be launched'.",
+    "longDescription": "Skills for deriving product decisions from the situation, plus a zero-dependency checker for launch-readiness defects.",
     "developerName": "Chaitanya Dawkhar",
     "category": "Development",
     "capabilities": ["Instructions", "Slash commands", "CLI"],

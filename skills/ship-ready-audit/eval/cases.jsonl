@@ -1,0 +1,1 @@
+{"id":"ship-ready-audit-01","situation":"A public product page is shared on social media and currently has only a relative preview image URL.","expect":{"branch":"Use an absolute accessible og:image and verify the served HTML and preview.","because":"A relative or missing image can leave the share card blank."},"forbid_symptoms":[],"artifact_rules":[]}

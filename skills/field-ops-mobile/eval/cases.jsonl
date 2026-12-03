@@ -1,0 +1,1 @@
+{"id":"field-ops-mobile-01","situation":"A field worker creates a job offline, retries sync, and briefly loses connectivity again.","expect":{"branch":"Queue a client-generated idempotent identifier and show pending or failed sync state.","because":"Retries can duplicate jobs and silent sync failures mislead the user."},"forbid_symptoms":[],"artifact_rules":[]}

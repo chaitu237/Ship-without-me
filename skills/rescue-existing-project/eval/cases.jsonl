@@ -1,0 +1,1 @@
+{"id":"rescue-existing-project-01","situation":"A production application has a failing boot path and unclear recent changes.","expect":{"branch":"Reproduce the boot failure and establish a small passing journey before broad refactoring.","because":"Refactoring before a baseline makes regressions and causes hard to distinguish."},"forbid_symptoms":[],"artifact_rules":[]}

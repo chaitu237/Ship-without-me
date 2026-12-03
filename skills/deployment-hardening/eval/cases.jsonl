@@ -1,0 +1,1 @@
+{"id":"deployment-hardening-01","situation":"A CDN serves both hashed public assets and authenticated account data.","expect":{"branch":"Cache hashed assets immutably while preventing shared caching of personalized responses.","because":"The assets can safely be cached, but a shared cache can disclose customer data."},"forbid_symptoms":[],"artifact_rules":[]}

@@ -1,0 +1,1 @@
+{"id":"grounded-ai-feature-01","situation":"An assistant is asked to answer from a document index but retrieval returns no relevant documents.","expect":{"branch":"Return an explicit insufficient-evidence result instead of an unsupported confident answer.","because":"A language model guess is not evidence for missing retrieved data."},"forbid_symptoms":[],"artifact_rules":[]}

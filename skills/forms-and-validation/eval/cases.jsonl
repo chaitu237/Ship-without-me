@@ -1,0 +1,1 @@
+{"id":"forms-and-validation-01","situation":"A user submits a long form with one invalid field after entering many values.","expect":{"branch":"Preserve entered values, identify the field error, and prevent duplicate in-flight submits.","because":"Clearing the form or submitting twice can destroy work or create duplicate records."},"forbid_symptoms":[],"artifact_rules":[]}

@@ -1,0 +1,1 @@
+{"id":"list-and-table-01","situation":"A filtered list has 400 matching records across pages and the user selects the current page to delete.","expect":{"branch":"Distinguish page selection from all-matching selection and show the exact affected count.","because":"Ambiguous select-all scope can delete far more records than intended."},"forbid_symptoms":[],"artifact_rules":[]}

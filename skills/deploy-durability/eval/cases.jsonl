@@ -1,0 +1,1 @@
+{"id":"deploy-durability-01","situation":"A deployed application health endpoint returns 200 while its required database is unavailable.","expect":{"branch":"Check the dependency in readiness and distinguish it from a lightweight liveness probe.","because":"A process-only health response can report healthy during a real outage."},"forbid_symptoms":[],"artifact_rules":[]}

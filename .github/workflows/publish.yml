@@ -54,13 +54,8 @@ jobs:
       # Never publish something that does not pass its own checks.
       - name: Verify before publishing
         run: |
-          node --check cli/detect.mjs
-          node scripts/check-skills.mjs
-          node scripts/test-detector.mjs
-          node scripts/sync-adapters.mjs --check
-          node scripts/run-evals.mjs validate
-          node scripts/gen-registry.mjs --check
-          node scripts/plan.mjs --test
+          npm test
+          npm run evals:release
 
       - name: Refuse if the release tag and package version disagree
         if: github.event_name == 'release'
@@ -75,6 +70,14 @@ jobs:
 
       - name: Confirm the tarball contents
         run: npm pack --dry-run
+
+      - name: Select npm distribution tag
+        run: |
+          if [[ "$(node -p "require('./package.json').version")" == *-* ]]; then
+            echo 'NPM_DIST_TAG=next' >> "$GITHUB_ENV"
+          else
+            echo 'NPM_DIST_TAG=latest' >> "$GITHUB_ENV"
+          fi
 
       # Only the OIDC path needs a newer npm (11.5.1+). Skip it when publishing with a
       # token: upgrading npm for no reason is a second thing that can break a release.
@@ -92,7 +95,7 @@ jobs:
 
       - name: Publish with the NPM_TOKEN secret
         if: env.USE_TOKEN == 'true'
-        run: npm publish --access public
+        run: npm publish --access public --tag "$NPM_DIST_TAG"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -102,6 +105,6 @@ jobs:
       # so it has no credential to send and falls through to exchanging its OIDC identity.
       - name: Publish by OIDC trusted publishing
         if: env.USE_TOKEN != 'true'
-        run: npm publish --access public
+        run: npm publish --access public --tag "$NPM_DIST_TAG"
         env:
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/.npmrc-oidc

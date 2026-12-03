@@ -16,6 +16,26 @@ for (const m of s.matchAll(/add\('([a-z0-9-]+)',\s*(?:[a-z\w.>?:' ]*\?\s*)?'(fai
 for (const m of s.matchAll(/add\('([a-z0-9-]+)',\s*[^,]+,\s*[`'"]([^`'"]{0,120})/g))
   if (!rules.has(m[1])) rules.set(m[1], { level: 'warn', msg: m[2] })
 
+// These rules are emitted by the modular security and accessibility checkers.
+for (const [id, level, msg] of [
+  ['hsts', 'fail', 'Missing or weak Strict-Transport-Security'],
+  ['no-nosniff', 'fail', 'Missing or invalid X-Content-Type-Options'],
+  ['no-csp', 'warn', 'Missing or obviously weak Content-Security-Policy'],
+  ['no-referrer-policy', 'warn', 'Missing or unsafe Referrer-Policy'],
+  ['no-frame-protection', 'warn', 'Missing clickjacking protection'],
+  ['img-missing-alt', 'fail', 'Image missing an alt attribute'],
+  ['clickable-non-interactive', 'warn', 'Clickable non-interactive element lacks role or keyboard handler'],
+  ['outline-none-no-focus', 'warn', 'CSS removes outlines without a focus-visible rule'],
+  ['no-password-reset', 'fail', 'Authentication surface lacks a password reset route'],
+  ['no-change-password', 'warn', 'Authentication surface lacks a password change route'],
+  ['no-email-verification', 'warn', 'Authentication surface lacks an email verification route'],
+  ['no-account-deletion', 'fail', 'Authentication surface lacks an account deletion route'],
+  ['no-data-export', 'warn', 'Authentication surface lacks a data export route'],
+]) rules.set(id, { level, msg })
+
+const undocumented = [...new Set(Object.values(groups).flat())].filter(id => !rules.has(id))
+if (undocumented.length) throw new Error(`Rules missing reference metadata: ${undocumented.join(', ')}`)
+
 const groupNames = Object.keys(groups).filter(g => g !== 'all')
 const of = r => groupNames.filter(g => groups[g].includes(r))
 
@@ -54,8 +74,10 @@ file: \`<!-- -->\` in HTML (including fetched pages), \`//\` or \`/* */\` at the
 a line in JS/TS/Go, \`#\` in Python/Ruby. A waiver applies only to findings from the file
 (or fetched URL) it appears in, not the rest of the run. Repo-wide absence rules
 (\`no-password-reset\`, \`no-error-boundary\`, and the rest of that set) are attributed to
-the file that established the surface, so the waiver belongs there. Exit codes: \`0\`
-clean · \`1\` failures · \`2\` nothing to check.
+the file that established the surface, so the waiver belongs there. In strict mode local
+waivers require a matching recorded baseline (\`ship baseline-waivers --approve\`); URL
+waivers are not honored. The baseline does not authenticate who approved it. Exit codes:
+\`0\` clean · \`1\` findings · \`2\` usage or nothing to check · \`3\` unapproved waiver.
 
 ## Reference
 

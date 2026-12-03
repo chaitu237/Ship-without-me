@@ -1,0 +1,1 @@
+{"id":"frontend-architecture-01","situation":"A user filters a shared list and sends its URL to a colleague.","expect":{"branch":"Store shareable filter state in the URL rather than only inside a component.","because":"A component-local filter cannot be restored from the shared link."},"forbid_symptoms":[],"artifact_rules":[]}

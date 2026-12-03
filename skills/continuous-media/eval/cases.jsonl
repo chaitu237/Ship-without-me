@@ -1,0 +1,1 @@
+{"id":"continuous-media-01","situation":"A browser rejects an audio play request and the playback engine stays paused.","expect":{"branch":"Show the failure and keep the play state synchronized with the actual runtime.","because":"A toggled button is not evidence that media is playing."},"forbid_symptoms":[],"artifact_rules":[]}

@@ -1,0 +1,1 @@
+{"id":"app-shell-composition-01","situation":"A work tool has several modules with the same navigation and tabular controls.","expect":{"branch":"Put persistent navigation and shared layout/components in the application shell.","because":"Each module independently owning the shell causes inconsistent navigation and density."},"forbid_symptoms":[],"artifact_rules":[]}

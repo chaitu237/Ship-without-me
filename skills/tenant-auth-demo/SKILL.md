@@ -128,9 +128,16 @@ Provisioned by an admin, no self-signup ─────► username + password
 Enterprise with an identity provider ────────► SSO, and nothing else
 ```
 
-A password field assumes a keyboard, a private device, and Latin-script literacy. When any
-of those does not hold — a parent paying school fees on a shared phone in their own script
-— a four-dot PIN pad is not a downgrade, it is the correct control.
+A password field assumes a keyboard, a private device, and Latin-script literacy. A PIN
+may help where those assumptions do not hold, but a short PIN alone is not a safe remote
+credential. Prefer a longer PIN, passkey, or a managed authentication method.
+
+For a shared-device PIN, require server-enforced per-account and per-device attempt limits,
+temporary lockout or exponential backoff, a securely provisioned device-bound credential,
+and a least-privilege role. Do not rely on the device cookie alone: a bearer cookie can be
+copied. Never use a four-digit PIN as the sole login for a B2B, owner, billing, or admin
+account. Provide a secure recovery and device-revocation path. Test repeated failures,
+unbound devices, and rate limits across sessions and network addresses before launch.
 
 **Never make the user's device or literacy the reason they cannot log in.**
 
@@ -155,7 +162,7 @@ Reference only — if your answers point elsewhere, follow the answers.
 | cold · typing · public | reversed split — form left. Equally valid, pick one and hold it |
 | convinced · typing · any | centred card, capped ~360–420px |
 | any · typing · public signup | segmented `Sign In ｜ Sign Up` above shared fields |
-| any · PIN · any | numeric keypad, four dots, backspace, "PIN forgot" |
+| any · PIN · any | numeric keypad, one indicator per digit, backspace, secure recovery |
 
 ### Micro-details — each exists because of a specific failure
 

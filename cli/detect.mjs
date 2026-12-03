@@ -2,9 +2,15 @@
 // ship detect — deterministic launch-readiness rules. No LLM, no API key, no dependencies.
 // Works out of the box: `npx ship-without-me detect` figures out what to check on its own.
 
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, extname, relative } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { checkSecretsInFile, checkTenantFromRequest, checkSecurityHeaders, isEnvTemplateFile } from './rules/security.mjs'
+import { checkAccessibility } from './rules/accessibility.mjs'
+import { formatSarif, formatGithub } from './formatters/output.mjs'
+import { loadConfig } from './core/config.mjs'
 
+const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 const argv = process.argv.slice(2)
 const flag = (n, d = null) => {
   const i = argv.indexOf(`--${n}`)
@@ -12,10 +18,23 @@ const flag = (n, d = null) => {
   const v = argv[i + 1]
   return !v || v.startsWith('--') ? true : v
 }
-const JSON_OUT = !!flag('json')
-const STRICT = !!flag('strict')
+const allowedFlags = new Set(['--dir', '--json', '--strict', '--rules', '--url', '--plain', '--changed', '--base', '--profile', '--max-depth', '--format', '--sarif', '--approve', '--version', '--help', '-h'])
+const unknownFlag = argv.find(a => a.startsWith('-') && !allowedFlags.has(a))
+if (unknownFlag) { console.error(`ship: unknown option ${unknownFlag}`); process.exit(2) }
+const outputFormat = flag('format', 'text')
+if (!['text', 'json', 'sarif', 'github'].includes(outputFormat)) { console.error('ship: invalid output format'); process.exit(2) }
+const JSON_OUT = !!flag('json') || outputFormat === 'json'
 const ONLY = flag('rules')
 const ROOT = String(flag('dir', process.cwd()))
+const { config, error: configError } = loadConfig(ROOT)
+if (configError) { console.error(`ship: ${configError}`); process.exit(2) }
+const profile = flag('profile', config.profile)
+if (!['spike', 'standard', 'strict'].includes(profile)) { console.error('ship: invalid profile'); process.exit(2) }
+const STRICT = !!flag('strict') || profile === 'strict'
+const depthFlag = flag('max-depth', config.maxDepth)
+const MAX_DEPTH = depthFlag === true ? NaN : Number(depthFlag)
+if (!Number.isInteger(MAX_DEPTH) || MAX_DEPTH < 1) { console.error('ship: --max-depth must be a positive integer'); process.exit(2) }
+const isIgnored = p => config.ignore.some(prefix => p === prefix || p.startsWith(prefix.replace(/\/+$/, '') + '/'))
 
 const findings = []
 const add = (rule, level, msg, where = '') =>
@@ -49,7 +68,37 @@ const waiverKind = ext => {
   return null
 }
 const waivedRaw = new Map()
+// Mask quoted code before looking for comment markers. In particular, a `//` at the
+// beginning of a line inside a multiline template string is data, not a waiver.
+// This deliberately errs toward not honoring a waiver when lexical context is unclear.
+const maskCodeStrings = text => {
+  let state = 'code', escaped = false, out = ''
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], n = text[i + 1]
+    if (state === 'line') {
+      out += c
+      if (c === '\n') state = 'code'
+    } else if (state === 'block') {
+      out += c
+      if (c === '*' && n === '/') { out += n; i++; state = 'code' }
+    } else if (state !== 'code') {
+      out += c === '\n' ? '\n' : ' '
+      if (escaped) escaped = false
+      else if (c === '\\') escaped = true
+      else if (c === state) state = 'code'
+      else if (c === '\n' && state !== '`') state = 'code'
+    } else if (c === '/' && n === '/') {
+      out += '//'; i++; state = 'line'
+    } else if (c === '/' && n === '*') {
+      out += '/*'; i++; state = 'block'
+    } else if (c === '"' || c === "'" || c === '`') {
+      state = c; out += ' '
+    } else out += c
+  }
+  return out
+}
 const collectWaivers = (text, where, kind) => {
+  if (kind === 'slash') text = maskCodeStrings(text)
   for (const re of (WAIVERS_FOR[kind] || [])) {
     re.lastIndex = 0
     for (const m of text.matchAll(re)) {
@@ -63,18 +112,32 @@ const collectWaivers = (text, where, kind) => {
 // ── repo discovery ─────────────────────────────────────────────────────────
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'coverage', '.venv', '__pycache__', '.ship', '.agents'])
 const walk = (dir, out = [], depth = 0) => {
-  if (depth > 6) return out
+  if (depth > MAX_DEPTH) return out
   let entries
   try { entries = readdirSync(dir) } catch { return out }
   for (const e of entries) {
     if (SKIP.has(e) || e.startsWith('.DS')) continue
     const p = join(dir, e)
+    if (isIgnored(relative(ROOT, p).replace(/\\/g, '/'))) continue
     let st
-    try { st = statSync(p) } catch { continue }
+    try { st = lstatSync(p) } catch { continue }
+    // Never follow symlinks outside the project or into a cycle.
+    if (st.isSymbolicLink()) continue
     if (st.isDirectory()) walk(p, out, depth + 1)
     else if (st.size < 2_000_000) out.push(p)
   }
   return out
+}
+
+// Git's own ignore engine handles nested patterns, negation and tracked files correctly.
+// Outside a Git worktree, scan the directory instead of guessing at ignore semantics.
+const projectFiles = () => {
+  const files = walk(ROOT)
+  try {
+    const result = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    const eligible = new Set(result.split('\0').filter(Boolean))
+    return files.filter(f => eligible.has(relative(ROOT, f).replace(/\\/g, '/')))
+  } catch { return files }
 }
 
 const read = p => { try { return readFileSync(p, 'utf8') } catch { return '' } }
@@ -145,7 +208,7 @@ function detectSurfaces(files, rel) {
 
 function repoRules() {
   if (!existsSync(ROOT)) return
-  const files = walk(ROOT)
+  const files = projectFiles()
   if (!files.length) return
   const rel = p => relative(ROOT, p)
   detectSurfaces(files, rel)
@@ -187,12 +250,19 @@ function repoRules() {
   for (const f of files) {
     const path = rel(f)
     if (!secretFile(f, path)) continue
-    if (path.includes('.env.example') || path.includes('.env.sample')) continue
     const t = read(f)
     if (!t) continue
-    for (const [re, label] of SECRET_PATTERNS) {
-      if (re.test(t)) { add('secret-in-repo', 'fail', `${label} appears committed`, path); break }
-    }
+    const modern = checkSecretsInFile(t, path)
+    for (const issue of modern) add(issue.ruleId, issue.severity, issue.message, path)
+    if (!modern.length && !isEnvTemplateFile(path))
+      for (const [re, label] of SECRET_PATTERNS) {
+        if (re.test(t)) { add('secret-in-repo', 'fail', `${label} appears committed`, path); break }
+      }
+  }
+
+  for (const f of files) {
+    for (const issue of checkAccessibility(read(f), rel(f)))
+      add(issue.ruleId, issue.severity, `${issue.message} (line ${issue.line})`, rel(f))
   }
 
   // .env.example drift — every process.env key the code reads should be documented
@@ -350,10 +420,15 @@ function repoRules() {
 
   // ── api ──────────────────────────────────────────────────────────────────
   const server = src.filter(s => /\b(?:router|app)\.(?:get|post|put|patch|delete)\(|@(?:Get|Post|Put|Patch|Delete)\(|def\s+\w+\(.*request/i.test(s.t))
+  for (const { f, t } of src) {
+    const candidates = checkTenantFromRequest(t, f)
+    if (candidates.length && !/\b(?:router|app)\.(?:get|post|put|patch|delete)\(/.test(t))
+      add('tenant-from-request', 'fail', candidates[0].message, f)
+  }
   for (const { f, t } of server) {
     if (/\b(?:router|app)\.(?:get|post|put|patch|delete)\(\s*["'`]\/(?!api\/v\d)/.test(t))
       add('unversioned-api', 'warn', 'routes registered without an /api/vN prefix', f)
-    if (/req(?:uest)?\.(?:body|query|params)\.tenant_?[Ii]d|request\.(?:json|args)\[?["']tenant_id|req(?:uest)?\.headers(?:\[[^\]]*tenant|\.tenant)|req(?:uest)?\.(?:header|get)\(\s*['"][^'"]*tenant/i.test(t))
+    if (checkTenantFromRequest(t, f).length || /req(?:uest)?\.(?:body|query|params)\.tenant_?[Ii]d|request\.(?:json|args)\[?["']tenant_id|req(?:uest)?\.headers(?:\[[^\]]*tenant|\.tenant)|req(?:uest)?\.(?:header|get)\(\s*['"][^'"]*tenant/i.test(t))
       add('tenant-from-request', 'fail', 'tenant id read from the request — it must come from the session', f)
     if (/access_?token=|[?&]token=\$\{|[?&]api_?key=/.test(t))
       add('token-in-query', 'fail', 'auth token appears in a query string — it lands in logs and referrers', f)
@@ -461,16 +536,7 @@ async function urlRules(url) {
     add('shell-html', 'fail', `only ${bodyText.length} chars of static body text — the page is an empty shell`, url)
 
   // — security headers —
-  const SEC = [
-    ['strict-transport-security', 'hsts', 'fail'],
-    ['x-content-type-options', 'no-nosniff', 'fail'],
-    ['content-security-policy', 'no-csp', 'warn'],
-    ['referrer-policy', 'no-referrer-policy', 'warn'],
-  ]
-  for (const [h, rule, lvl] of SEC)
-    if (!H[h]) add(rule, lvl, `missing ${h} header`, url)
-  if (!H['x-frame-options'] && !/frame-ancestors/i.test(H['content-security-policy'] || ''))
-    add('no-frame-protection', 'warn', 'no X-Frame-Options and no CSP frame-ancestors', url)
+  for (const issue of checkSecurityHeaders(H, url)) add(issue.ruleId, issue.severity, issue.message, url)
 
   // — transport —
   if (!H['content-encoding'])
@@ -534,7 +600,7 @@ const RULE_GROUPS = {
     'env-example-missing', 'env-example-real-value'],
   schema: ['float-money', 'no-tenant-id'],
   spine: ['no-tenant-id', 'float-money'],
-  frontend: ['fetch-outside-client', 'raw-hex-sprawl', 'no-error-boundary', 'fetch-no-timeout'],
+  frontend: ['fetch-outside-client', 'raw-hex-sprawl', 'no-error-boundary', 'fetch-no-timeout', 'img-missing-alt', 'clickable-non-interactive', 'outline-none-no-focus'],
   design: ['raw-hex-sprawl', 'spacing-off-scale'],
   forms: ['inputs-without-labels', 'password-no-autocomplete', 'wrong-input-type', 'validate-on-keystroke',
     'no-validation-schema', 'submit-not-disabled', 'unconstrained-form', 'demo-creds-prefilled'],
@@ -584,7 +650,7 @@ needs('form-markup',   ['inputs-without-labels', 'password-no-autocomplete', 'wr
   'demo-creds-prefilled', 'consent-prechecked'])
 needs('auth-surface',  ['no-password-reset', 'no-change-password', 'no-email-verification',
   'no-account-deletion', 'no-data-export'])
-needs('http-handlers', ['unversioned-api', 'tenant-from-request', 'token-in-query',
+needs('http-handlers', ['unversioned-api', 'token-in-query',
   'cors-wildcard-credentials', 'unpaginated-list'])
 needs('cli-entry',     ['cli-no-help'])
 needs('library-entry', ['library-no-types'])
@@ -618,15 +684,47 @@ function autoUrl() {
   return null
 }
 
-const C = process.stdout.isTTY && !JSON_OUT
+const C = process.stdout.isTTY && !JSON_OUT && !process.env.NO_COLOR && !flag('plain')
   ? { r: '\x1b[31m', y: '\x1b[33m', g: '\x1b[32m', d: '\x1b[2m', b: '\x1b[1m', x: '\x1b[0m' }
   : { r: '', y: '', g: '', d: '', b: '', x: '' }
 
 const run = async () => {
-  const url = autoUrl()
+  const url = argv[0] === 'baseline-waivers' ? null : autoUrl()
   const scanned = []
+  let changed = null
+  const unknownDisabled = config.disabledRules.filter(id => !RULE_GROUPS.all.includes(id))
+  if (unknownDisabled.length) {
+    console.error(`ship detect: unknown disabled rule(s): ${unknownDisabled.join(', ')}`)
+    process.exit(2)
+  }
+  if (ONLY === true) {
+    console.log(RULE_GROUPS.all.join('\n'))
+    process.exit(0)
+  }
+  if (typeof ONLY === 'string') {
+    const invalid = ONLY.split(',').map(s => s.trim()).filter(s => !RULE_GROUPS[s] && !RULE_GROUPS.all.includes(s))
+    if (invalid.length) { console.error(`Unknown rule or group: ${invalid.join(', ')}`); process.exit(2) }
+  }
 
-  if (existsSync(join(ROOT, 'package.json')) || existsSync(join(ROOT, 'src')) || existsSync(join(ROOT, '.env.example'))) {
+  if (flag('changed')) {
+    try {
+      const runGit = args => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).split('\0').filter(Boolean)
+      const base = flag('base')
+      if (base === true) throw new Error('--base needs a Git revision')
+      const committed = typeof base === 'string' ? runGit(['diff', '--name-only', '-z', `${base}...HEAD`, '--', '.']) : []
+      changed = new Set([...committed, ...runGit(['diff', '--name-only', '-z', 'HEAD', '--', '.']), ...runGit(['ls-files', '--others', '--exclude-standard', '-z', '--', '.'])])
+      if (!changed.size) throw new Error('no changed files; supply --base for committed changes')
+    } catch (err) {
+      console.error(`ship detect: cannot determine changed files: ${err.message}`)
+      process.exit(2)
+    }
+  }
+
+  if (changed) {
+    const inspectable = projectFiles().filter(f => changed.has(relative(ROOT, f).replace(/\\/g, '/')))
+    if (!inspectable.length && !url) { console.error('ship detect: changed paths contain no inspectable files'); process.exit(2) }
+  }
+  if (existsSync(ROOT) && projectFiles().length) {
     repoRules(); scanned.push('repo')
   }
   if (url) { await urlRules(url); scanned.push(url) }
@@ -639,13 +737,46 @@ const run = async () => {
 
   // apply waivers + rule-group filter
   const allow = ONLY && typeof ONLY === 'string'
-    ? new Set(ONLY.split(',').flatMap(g => RULE_GROUPS[g.trim()] || []))
+    ? new Set(ONLY.split(',').flatMap(g => RULE_GROUPS[g.trim()] || [g.trim()]))
     : null
   // Only honour a waiver whose id is an actual rule. A placeholder like <rule-id> or a
   // stray word must never disable anything.
   const real = new Set(RULE_GROUPS.all)
-  const waived = new Map([...waivedRaw].filter(([r]) => real.has(r)))
+  let waived = new Map([...waivedRaw].filter(([r]) => real.has(r)))
   const bogus = [...waivedRaw.keys()].filter(r => !real.has(r))
+  const baselinePath = join(ROOT, '.ship', 'waivers-baseline.json')
+  if (argv[0] === 'baseline-waivers') {
+    if (!argv.includes('--approve')) {
+      console.error('Review each waiver, then run ship baseline-waivers --approve to record the current local waivers.')
+      for (const [rule, places] of waived) for (const w of places) console.error(`  ${w.where}: ${rule}: ${w.reason}`)
+      process.exit(2)
+    }
+    mkdirSync(join(ROOT, '.ship'), { recursive: true })
+    const list = [...waived].flatMap(([rule, places]) => places.map(w => ({ rule, where: w.where, reason: w.reason })))
+    writeFileSync(baselinePath, JSON.stringify(list, null, 2) + '\n')
+    console.log(`[OK] Recorded ${list.length} local waivers. This is a record, not proof of human approval.`)
+    process.exit(0)
+  }
+  let policyFailures = 0
+  if (STRICT) {
+    let baseline = []
+    try {
+      if (existsSync(baselinePath)) baseline = JSON.parse(readFileSync(baselinePath, 'utf8'))
+      if (!Array.isArray(baseline)) throw new Error('expected an array')
+    } catch (err) {
+      console.error(`ship detect: invalid waiver baseline: ${err.message}`)
+      process.exit(2)
+    }
+    const approved = new Set(baseline.map(w => JSON.stringify([w.rule, w.where, w.reason])))
+    waived = new Map([...waived].map(([rule, places]) => [rule, places.filter(w => {
+      const ok = !/^https?:\/\//.test(w.where) && w.reason.length >= 8 && approved.has(JSON.stringify([rule, w.where, w.reason]))
+      if (!ok) {
+        policyFailures++
+        add('unapproved-waiver', 'fail', `unapproved or invalid waiver for ${rule}`, w.where)
+      }
+      return ok
+    })]).filter(([, places]) => places.length))
+  }
 
   if (url) SURFACES.add('served-html')
 
@@ -656,7 +787,9 @@ const run = async () => {
   const inspectable = rule => !RULE_NEEDS[rule] || SURFACES.has(RULE_NEEDS[rule])
 
   const kept = findings.filter(f => {
-    if (allow && !allow.has(f.rule)) return false
+    if (config.disabledRules.includes(f.rule) && f.rule !== 'unapproved-waiver') return false
+    if (changed && !/^https?:\/\//.test(f.where) && !changed.has(f.where.replace(/\\/g, '/'))) return false
+    if (allow && !allow.has(f.rule) && f.rule !== 'unapproved-waiver') return false
     const places = waived.get(f.rule)
     if (places?.some(w => w.where === f.where)) return false
     if (!inspectable(f.rule)) return false
@@ -676,9 +809,12 @@ const run = async () => {
   const skipped = groupNames.filter(g => !groupOk(g))
   const whySkipped = g => SURFACE_LABEL[RULE_NEEDS[RULE_GROUPS[g][0]]] || 'no matching surface'
 
-  if (JSON_OUT) {
+  if (flag('sarif') || outputFormat === 'sarif' || outputFormat === 'github') {
+    const mapped = kept.map(f => ({ ruleId: f.rule, severity: f.level, file: f.where || '.', message: f.msg }))
+    console.log(flag('sarif') || outputFormat === 'sarif' ? formatSarif(mapped, VERSION) : formatGithub(mapped))
+  } else if (JSON_OUT) {
     console.log(JSON.stringify({
-      scanned, pass: fails.length === 0,
+      scanned, profile, disabledRules: config.disabledRules, changedOnly: Boolean(changed), pass: fails.length === 0 && !(STRICT && warns.length),
       failed: fails.length, warnings: warns.length,
       coverage: {
         checked,
@@ -689,7 +825,8 @@ const run = async () => {
       findings: kept,
     }, null, 2))
   } else {
-    console.log(`\n${C.b}ship detect${C.x} ${C.d}${scanned.join(' · ')}${C.x}\n`)
+    console.log(`\n${C.b}ship detect${C.x} ${C.d}${scanned.join(' · ')}${C.x}${changed ? ' (changed files only)' : ''}\n`)
+    if (config.disabledRules.length) console.log(`  disabled rules: ${config.disabledRules.join(', ')}`)
     for (const f of [...fails, ...warns]) {
       const mark = f.level === 'fail' ? `${C.r}✗${C.x}` : `${C.y}⚠${C.x}`
       console.log(`  ${mark} ${C.b}${f.rule.padEnd(26)}${C.x} ${f.msg}`)
@@ -726,9 +863,21 @@ const run = async () => {
     }
   }
 
-  process.exit(fails.length || (STRICT && warns.length) ? 1 : 0)
+  process.exit(policyFailures ? 3 : fails.length || (STRICT && warns.length) ? 1 : 0)
 }
 
+if (argv.includes('--version')) {
+  console.log(VERSION)
+  process.exit(0)
+}
+if (['init', 'doctor', 'report', 'verify-claims', 'skill-new'].includes(argv[0])) {
+  const { runCommand } = await import('./commands.mjs')
+  process.exit(runCommand(argv[0], argv))
+}
+if (argv[0] && !argv[0].startsWith('-') && !['detect', 'baseline-waivers'].includes(argv[0])) {
+  console.error(`Unknown command: ${argv[0]}`)
+  process.exit(2)
+}
 if (argv.includes('--help') || argv.includes('-h')) {
   // assembled at runtime: printing a live directive would waive our own checks
   const DIR = ['ship', 'disable'].join('-')
@@ -740,12 +889,17 @@ ship detect — deterministic launch-readiness checks. No LLM, no key, no deps.
   npx ship-without-me detect --rules launch       one of 12 groups (see docs/rules.md)
   npx ship-without-me detect --json               machine-readable, for CI
   npx ship-without-me detect --strict             warnings fail the build too
+  ship detect --changed [--base <revision>]       scope to working changes and optional branch diff
+  ship init | doctor | report                     local run state
+  ship verify-claims                              lint evidence table (does not run commands)
+  ship skill-new <slug>                            scaffold a skill
+  ship baseline-waivers [--approve]               inspect or record local waivers
 
 Waive a rule inline, with a reason — it applies only to that file or fetched URL:
   <!-- ${DIR} no-h1: intentional SPA shell -->
   //   ${DIR} float-money: legacy column, migration scheduled
 
-Exit 0 clean · 1 failures · 2 nothing to check
+Exit 0 clean · 1 findings · 2 usage/nothing to check · 3 unapproved waiver
 `)
   process.exit(0)
 }

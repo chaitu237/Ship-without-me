@@ -1,0 +1,1 @@
+{"id":"backend-api-design-01","situation":"A client retries a payment-record creation after a timeout, without knowing whether the first request succeeded.","expect":{"branch":"Accept an idempotency key and return the original result for duplicate requests.","because":"Retries can otherwise create duplicate side effects."},"forbid_symptoms":[],"artifact_rules":[]}

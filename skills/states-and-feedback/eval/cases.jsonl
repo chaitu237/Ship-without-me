@@ -1,0 +1,1 @@
+{"id":"states-and-feedback-01","situation":"A network request fails while a user is loading a list.","expect":{"branch":"Leave the loading state and show a meaningful error with a retry action.","because":"An endless spinner incorrectly promises that progress is still being made."},"forbid_symptoms":[],"artifact_rules":[]}
