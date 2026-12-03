@@ -392,7 +392,9 @@ function scheduleDraftSave() {
 
 function updateBillSummary() {
   const draft = collectDraft();
-  const totals = calculateBill(draft.lines, draft.deductionPaise, draft.otherChargePaise);
+  let totals;
+  try { totals = calculateBill(draft.lines, draft.deductionPaise, draft.otherChargePaise); }
+  catch { document.querySelector('#bill-summary').textContent = 'Enter valid amounts to calculate totals.'; return; }
   document.querySelectorAll('.line-item').forEach((row, index) => {
     const line = totals.lines[index];
     row.querySelector('[data-line-total]').textContent = `Line total ${formatMoney(line?.totalPaise || 0)}`;

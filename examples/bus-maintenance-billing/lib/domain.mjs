@@ -32,20 +32,31 @@ export function formatMoney(paise, currency = 'INR') {
 }
 
 export function calculateLine(line) {
-  const quantityMilli = Math.max(0, Math.round(Number(line.quantity || 0) * 1000));
-  const ratePaise = Number(line.ratePaise || 0);
+  const quantity = Number(line.quantity ?? 0);
+  const ratePaise = Number(line.ratePaise ?? 0);
+  const gstRate = Number(line.gstRate ?? 0);
+  if (!Number.isFinite(quantity) || quantity < 0 || !Number.isSafeInteger(ratePaise) || ratePaise < 0 ||
+      !Number.isFinite(gstRate) || gstRate < 0 || gstRate > 100) throw new Error('Invalid quantity, rate or GST.');
+  const quantityMilli = Math.round(quantity * 1000);
+  const gstRateBps = Math.round(gstRate * 100);
+  if (Math.abs(quantity * 1000 - quantityMilli) > 1e-7 || Math.abs(gstRate * 100 - gstRateBps) > 1e-7)
+    throw new Error('Quantity or GST has too many decimal places.');
+  if (!Number.isSafeInteger(quantityMilli) || !Number.isSafeInteger(gstRateBps) ||
+      !Number.isSafeInteger(quantityMilli * ratePaise)) throw new Error('Amount is too large to calculate safely.');
   const taxablePaise = Math.round((quantityMilli * ratePaise) / 1000);
-  const gstRateBps = Math.max(0, Math.round(Number(line.gstRate || 0) * 100));
+  if (!Number.isSafeInteger(taxablePaise * gstRateBps)) throw new Error('Tax is too large to calculate safely.');
   const taxPaise = Math.round((taxablePaise * gstRateBps) / 10000);
   return { ...line, quantityMilli, taxablePaise, taxPaise, totalPaise: taxablePaise + taxPaise };
 }
 
 export function calculateBill(lines, deductionPaise = 0, otherChargePaise = 0) {
+  if (!Number.isSafeInteger(Number(deductionPaise)) || !Number.isSafeInteger(Number(otherChargePaise))) throw new Error('Invalid bill adjustment.');
   const calculated = (lines || []).map(calculateLine);
   const taxablePaise = calculated.reduce((sum, line) => sum + line.taxablePaise, 0);
   const taxPaise = calculated.reduce((sum, line) => sum + line.taxPaise, 0);
   const grossPaise = taxablePaise + taxPaise + Number(otherChargePaise || 0);
   const payablePaise = grossPaise - Number(deductionPaise || 0);
+  if (![taxablePaise, taxPaise, grossPaise, payablePaise].every(Number.isSafeInteger)) throw new Error('Bill total is too large to calculate safely.');
   return { lines: calculated, taxablePaise, taxPaise, grossPaise, payablePaise };
 }
 
@@ -85,9 +96,15 @@ export function validateBill(input, vendors, buses, existingBills = []) {
     errors.lines = 'Add at least one part or service line.';
   } else {
     const badIndex = input.lines.findIndex(
-      (line) => !String(line.description || '').trim() || Number(line.quantity || 0) <= 0 || Number(line.ratePaise || 0) < 0
+      (line) => !String(line.description || '').trim() || !Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0 ||
+        !Number.isSafeInteger(Number(line.ratePaise)) || Number(line.ratePaise) < 0 ||
+        !Number.isFinite(Number(line.gstRate ?? 0)) || Number(line.gstRate ?? 0) < 0 || Number(line.gstRate ?? 0) > 100
     );
-    if (badIndex >= 0) errors.lines = `Complete description, quantity and rate for line ${badIndex + 1}.`;
+    if (badIndex >= 0) errors.lines = `Enter a valid description, quantity, rate and GST for line ${badIndex + 1}.`;
+    else {
+      try { calculateBill(input.lines, input.deductionPaise ?? 0, input.otherChargePaise ?? 0); }
+      catch { errors.lines = 'One or more amounts cannot be calculated safely.'; }
+    }
   }
   if (Number(input.odometerKm || 0) < 0) errors.odometerKm = 'Odometer cannot be negative.';
   return errors;

@@ -26,6 +26,25 @@ test('bill total supports mixed GST rates and deductions', () => {
   assert.equal(result.payablePaise, 55600);
 });
 
+test('invalid imported GST is rejected rather than silently charged as zero', () => {
+  const line = { description: 'Repair', quantity: 1, ratePaise: 10000, gstRate: Number('invalid') };
+  const input = { vendorId: 'v1', busId: 'b1', invoiceNumber: 'INV-1', invoiceDate: '2026-08-01', jobCardNumber: 'JC-1', lines: [line] };
+  assert.ok(validateBill(input, [{ id: 'v1' }], [{ id: 'b1' }]).lines);
+  assert.throws(() => calculateBill([line]), /Invalid quantity, rate or GST/);
+  input.lines[0].gstRate = 18;
+  assert.deepEqual(validateBill(input, [{ id: 'v1' }], [{ id: 'b1' }]), {});
+  assert.equal(calculateBill(input.lines).taxPaise, 1800);
+});
+
+test('invalid quantities, excessive precision and unsafe totals are rejected', () => {
+  const base = { description: 'Repair', quantity: 1, ratePaise: 100, gstRate: 18 };
+  const bill = line => ({ vendorId: 'v1', busId: 'b1', invoiceNumber: 'INV-1', invoiceDate: '2026-08-01', jobCardNumber: 'JC-1', lines: [line] });
+  for (const line of [{ ...base, quantity: 'bad' }, { ...base, quantity: 1.2345 }, { ...base, gstRate: 18.001 }, { ...base, quantity: 1000000, ratePaise: Number.MAX_SAFE_INTEGER }]) {
+    assert.ok(validateBill(bill(line), [{ id: 'v1' }], [{ id: 'b1' }]).lines);
+    assert.throws(() => calculateBill([line]));
+  }
+});
+
 test('status is derived from append-only events', () => {
   const events = [
     { billId: 'b1', type: 'bill.created', occurredAt: '2026-08-01T10:00:00Z' },
