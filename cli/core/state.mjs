@@ -1,6 +1,52 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const STATE_SCHEMA = JSON.parse(fs.readFileSync(new URL('../../schemas/state.schema.json', import.meta.url), 'utf8'));
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})[Tt](?:[01]\d|2[0-3]):[0-5]\d:(?:[0-5]\d|60)(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
+function isDateTime(value) {
+  const parts = DATE_TIME.exec(value);
+  if (!parts) return false;
+  const [, year, month, day] = parts;
+  const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === `${year}-${month}-${day}`;
+}
+
+/** Check run state against the types and constraints used by the bundled schema. */
+export function stateIssues(state) {
+  const issues = [];
+
+  function check(value, schema, field) {
+    const type = Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value;
+    if (schema.type === 'integer' ? !Number.isInteger(value) : schema.type !== type) {
+      issues.push(`${field} must be ${schema.type}`);
+      return;
+    }
+    if (schema.enum && !schema.enum.includes(value)) issues.push(`${field} must be one of ${schema.enum.join(', ')}`);
+    if (schema.const !== undefined && value !== schema.const) issues.push(`${field} must be ${schema.const}`);
+    if (schema.minLength !== undefined && [...value].length < schema.minLength) issues.push(`${field} must contain at least ${schema.minLength} character(s)`);
+    if (schema.pattern && !new RegExp(schema.pattern).test(value)) issues.push(`${field} must match ${schema.pattern}`);
+    if (schema.minimum !== undefined && value < schema.minimum) issues.push(`${field} must be at least ${schema.minimum}`);
+    if (schema.format === 'date-time' && !isDateTime(value)) issues.push(`${field} must be a date-time with a timezone`);
+
+    if (type === 'array') {
+      value.forEach((item, index) => check(item, schema.items, `${field}[${index}]`));
+    }
+    if (type === 'object') {
+      for (const key of schema.required || []) {
+        if (!Object.hasOwn(value, key)) issues.push(`${field}.${key} is required`);
+      }
+      for (const [key, item] of Object.entries(value)) {
+        if (Object.hasOwn(schema.properties, key)) check(item, schema.properties[key], `${field}.${key}`);
+        else if (schema.additionalProperties === false) issues.push(`${field} contains unknown field ${JSON.stringify(key)}`);
+      }
+    }
+  }
+
+  check(state, STATE_SCHEMA, 'state');
+  return issues;
+}
+
 /**
  * Safely reads `.ship/state.json`. Returns `{ state, error }`.
  * Never throws on malformed JSON so CLI exits cleanly with code 2.

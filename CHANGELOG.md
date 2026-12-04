@@ -18,6 +18,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `ship doctor` reports missing, mistyped, and unknown fields in the saved run state.
+  The guided workflow checks its final checkpoint.
+
 - Fixed changed-file scans from monorepo subdirectories, live-rule coverage without a
   response, and source locations in CI annotations. Entirely inapplicable selections exit 2.
 - Claim-table lint accepts zero-failure test summaries. Help is read-only, and rerunning

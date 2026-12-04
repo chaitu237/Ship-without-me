@@ -1,5 +1,8 @@
 # Treasurer CSV comparison
 
+The [checkpoint follow-up](checkpoint-follow-up.md) repeats the browser brief on a second
+model and adds a local CLI comparison.
+
 On 4 December 2026, we ran three trials with the Ship-without-me skills and three without.
 All six builds completed the treasurer's workflow in Chrome. The skill-guided runs added
 decision and verification records and cleared two static design warnings that appeared

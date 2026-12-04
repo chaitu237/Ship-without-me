@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { readStateSafe, writeState, appendEvent, readEvents } from './core/state.mjs'
+import { readStateSafe, stateIssues, writeState, appendEvent, readEvents } from './core/state.mjs'
 import { verifyClaimsMarkdown } from './rules/claims.mjs'
 
 const runFiles = ['CLAIMS.md', 'DECISIONS.md', 'policy.json']
@@ -57,11 +57,14 @@ export function runCommand(command, argv) {
       return result.ok ? 0 : 3
     }
     if (command === 'doctor') {
-      console.log(`[${Number(process.versions.node.split('.')[0]) >= 18 ? 'OK' : 'ERROR'}] Node ${process.version}`)
+      const supportedNode = Number(process.versions.node.split('.')[0]) >= 18
+      console.log(`[${supportedNode ? 'OK' : 'ERROR'}] Node ${process.version}`)
       console.log(`[${state ? 'OK' : 'WARN'}] ${state ? 'Run state found' : 'No run state; run ship init to create it'}`)
+      const issues = state ? stateIssues(state) : []
+      for (const issue of issues) console.log(`[ERROR] .ship/state.json ${issue}`)
       const missing = runFiles.filter(name => !fs.lstatSync(path.join(dir, name), { throwIfNoEntry: false })?.isFile())
       for (const name of missing) console.log(`[WARN] Missing .ship/${name}; run ship init to restore required files`)
-      return state && !missing.length ? 0 : 1
+      return supportedNode && state && !issues.length && !missing.length ? 0 : 1
     }
     if (command === 'report') {
       const status = fs.existsSync(claims) ? verifyClaimsMarkdown(fs.readFileSync(claims, 'utf8'), fs.existsSync(roadmap) ? fs.readFileSync(roadmap, 'utf8') : '') : null
