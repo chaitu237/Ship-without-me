@@ -2,7 +2,8 @@
 description: Derive the product shape, build the first-value loop, and verify with ship detect without pausing for routine questions.
 ---
 
-Invoke the `ship-without-me` skill (`skills/ship-without-me/SKILL.md`).
+Invoke the `ship-without-me` skill at `${CLAUDE_PLUGIN_ROOT}/skills/ship-without-me/SKILL.md`.
+For every `ship` command, run `node "${CLAUDE_PLUGIN_ROOT}/cli/detect.mjs"` from the user’s project.
 
 - Derive the minimal product shape first—do not scaffold auth, billing, or landing pages the brief did not ask for.
 - Take sensible defaults without asking routine questions; log every architectural decision and rationale in `.ship/DECISIONS.md`.

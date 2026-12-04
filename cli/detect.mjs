@@ -37,8 +37,8 @@ if (!Number.isInteger(MAX_DEPTH) || MAX_DEPTH < 1) { console.error('ship: --max-
 const isIgnored = p => config.ignore.some(prefix => p === prefix || p.startsWith(prefix.replace(/\/+$/, '') + '/'))
 
 const findings = []
-const add = (rule, level, msg, where = '') =>
-  findings.push({ rule, level, msg, where })
+const add = (rule, level, msg, where = '', line) =>
+  findings.push({ rule, level, msg, where, line })
 
 // ── waivers ────────────────────────────────────────────────────────────────
 // Syntax, written broken so this file does not waive its own checks:
@@ -171,7 +171,10 @@ function detectSurfaces(files, rel) {
   const bodyHas = (exts, re) => files.some(f =>
     exts.includes(extname(f)) && re.test(read(f) || ''))
 
-  if (has(/\.html$/)) SURFACES.add('served-html')
+  SURFACES.add('repo')
+  if (has(/\.html$/)) SURFACES.add('html-file')
+  if (has(/\.(?:html?|jsx|tsx|svelte|vue)$/i)) SURFACES.add('markup')
+  if (has(/\.(?:css|scss|less)$/i)) SURFACES.add('css-file')
   // "It is JavaScript" is not a UI. A library's .js has no components, so component rules
   // firing on it are noise that teaches the reader to ignore the tool. Require a real
   // component signal — JSX/SFC extensions, or a UI framework import.
@@ -200,7 +203,7 @@ function detectSurfaces(files, rel) {
         SURFACES.add('cli-entry')
         cliBinPaths = typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin)
       }
-      if (!pkg.bin && (pkg.main || pkg.module || pkg.exports) && !SURFACES.has('served-html'))
+      if (!pkg.bin && (pkg.main || pkg.module || pkg.exports) && !SURFACES.has('html-file'))
         SURFACES.add('library-entry')
     } catch {}
   }
@@ -253,7 +256,7 @@ function repoRules() {
     const t = read(f)
     if (!t) continue
     const modern = checkSecretsInFile(t, path)
-    for (const issue of modern) add(issue.ruleId, issue.severity, issue.message, path)
+    for (const issue of modern) add(issue.ruleId, issue.severity, issue.message, path, issue.line)
     if (!modern.length && !isEnvTemplateFile(path))
       for (const [re, label] of SECRET_PATTERNS) {
         if (re.test(t)) { add('secret-in-repo', 'fail', `${label} appears committed`, path); break }
@@ -262,7 +265,7 @@ function repoRules() {
 
   for (const f of files) {
     for (const issue of checkAccessibility(read(f), rel(f)))
-      add(issue.ruleId, issue.severity, `${issue.message} (line ${issue.line})`, rel(f))
+      add(issue.ruleId, issue.severity, `${issue.message} (line ${issue.line})`, rel(f), issue.line)
   }
 
   // .env.example drift — every process.env key the code reads should be documented
@@ -423,7 +426,7 @@ function repoRules() {
   for (const { f, t } of src) {
     const candidates = checkTenantFromRequest(t, f)
     if (candidates.length && !/\b(?:router|app)\.(?:get|post|put|patch|delete)\(/.test(t))
-      add('tenant-from-request', 'fail', candidates[0].message, f)
+      add('tenant-from-request', 'fail', candidates[0].message, f, candidates[0].line)
   }
   for (const { f, t } of server) {
     if (/\b(?:router|app)\.(?:get|post|put|patch|delete)\(\s*["'`]\/(?!api\/v\d)/.test(t))
@@ -493,6 +496,7 @@ async function urlRules(url) {
     add('unreachable', 'fail', `could not fetch: ${e.message}`, url)
     return
   }
+  SURFACES.add('live-response')
   if (!res.ok) add('bad-status', 'fail', `returned HTTP ${res.status}`, url)
   collectWaivers(html, url, 'html')
   const H = Object.fromEntries([...res.headers].map(([k, v]) => [k.toLowerCase(), v]))
@@ -636,12 +640,15 @@ RULE_GROUPS.all = [...new Set(Object.values(RULE_GROUPS).flat())]
 const RULE_NEEDS = {}
 const needs = (surface, rules) => rules.forEach(r => { RULE_NEEDS[r] = surface })
 
-needs('served-html', ['default-title', 'long-title', 'no-description', 'description-length',
+needs('live-response', ['default-title', 'long-title', 'no-description', 'description-length',
   'no-canonical', 'no-favicon', 'no-lang', 'no-og-image', 'og-image-relative', 'no-og-title',
   'no-twitter-card', 'no-h1', 'shell-html', 'no-robots', 'robots-blocks-all', 'soft-404',
-  'bad-status', 'unreachable', 'hsts', 'no-nosniff', 'no-csp', 'no-referrer-policy',
+  'bad-status', 'hsts', 'no-nosniff', 'no-csp', 'no-referrer-policy',
   'no-frame-protection', 'no-compression', 'hashed-asset-not-cached', 'js-oversize',
   'css-bloat', 'missing-legal', 'missing-legal-terms'])
+needs('url-attempt', ['unreachable'])
+needs('markup', ['img-missing-alt', 'clickable-non-interactive'])
+needs('css-file', ['outline-none-no-focus'])
 needs('persistence',   ['float-money', 'no-tenant-id'])
 needs('client-code',   ['fetch-outside-client', 'no-error-boundary', 'fetch-no-timeout', 'no-empty-state'])
 needs('stylesheet',    ['raw-hex-sprawl', 'spacing-off-scale'])
@@ -656,7 +663,11 @@ needs('cli-entry',     ['cli-no-help'])
 needs('library-entry', ['library-no-types'])
 
 const SURFACE_LABEL = {
-  'served-html':   'no served HTML (pass --url, or this has no web surface)',
+  'live-response': 'no live response available (supply a reachable --url)',
+  'url-attempt': 'no URL requested',
+  'repo': 'no repository files scanned',
+  'markup': 'no markup files',
+  'css-file': 'no CSS, SCSS or Less files',
   'persistence':   'no schema or migrations found',
   'client-code':   'no client component code found',
   'stylesheet':    'no stylesheet found',
@@ -711,8 +722,8 @@ const run = async () => {
       const runGit = args => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).split('\0').filter(Boolean)
       const base = flag('base')
       if (base === true) throw new Error('--base needs a Git revision')
-      const committed = typeof base === 'string' ? runGit(['diff', '--name-only', '-z', `${base}...HEAD`, '--', '.']) : []
-      changed = new Set([...committed, ...runGit(['diff', '--name-only', '-z', 'HEAD', '--', '.']), ...runGit(['ls-files', '--others', '--exclude-standard', '-z', '--', '.'])])
+      const committed = typeof base === 'string' ? runGit(['diff', '--relative', '--name-only', '-z', `${base}...HEAD`, '--', '.']) : []
+      changed = new Set([...committed, ...runGit(['diff', '--relative', '--name-only', '-z', 'HEAD', '--', '.']), ...runGit(['ls-files', '--others', '--exclude-standard', '-z', '--', '.'])])
       if (!changed.size) throw new Error('no changed files; supply --base for committed changes')
     } catch (err) {
       console.error(`ship detect: cannot determine changed files: ${err.message}`)
@@ -778,21 +789,24 @@ const run = async () => {
     })]).filter(([, places]) => places.length))
   }
 
-  if (url) SURFACES.add('served-html')
+  if (url) SURFACES.add('url-attempt')
 
   // A rule whose every group lacks its surface must not report. Most such rules detect an
   // ABSENCE — no error boundary, no empty state — and absence is trivially true where the
   // surface does not exist. Firing there is a false positive that teaches the reader the
   // tool is noise, which costs more than the rule ever earns.
-  const inspectable = rule => !RULE_NEEDS[rule] || SURFACES.has(RULE_NEEDS[rule])
+  const inspectable = rule => SURFACES.has(RULE_NEEDS[rule] || 'repo')
 
+  const selected = [...(allow || real)]
+  const needsResponse = selected.some(r => RULE_NEEDS[r] === 'live-response' && !config.disabledRules.includes(r))
   const kept = findings.filter(f => {
     if (config.disabledRules.includes(f.rule) && f.rule !== 'unapproved-waiver') return false
     if (changed && !/^https?:\/\//.test(f.where) && !changed.has(f.where.replace(/\\/g, '/'))) return false
-    if (allow && !allow.has(f.rule) && f.rule !== 'unapproved-waiver') return false
+    const prerequisiteFailure = f.rule === 'unreachable' && needsResponse
+    if (allow && !allow.has(f.rule) && f.rule !== 'unapproved-waiver' && !prerequisiteFailure) return false
     const places = waived.get(f.rule)
     if (places?.some(w => w.where === f.where)) return false
-    if (!inspectable(f.rule)) return false
+    if (f.rule !== 'unapproved-waiver' && !inspectable(f.rule)) return false
     return true
   })
 
@@ -804,20 +818,25 @@ const run = async () => {
   // a useful report and a green light over unlooked-at ground.
   const groupNames = Object.keys(RULE_GROUPS).filter(g =>
     g !== 'all' && (!allow || RULE_GROUPS[g]?.some(r => allow.has(r))))
-  const groupOk = g => RULE_GROUPS[g].some(r => !RULE_NEEDS[r] || SURFACES.has(RULE_NEEDS[r]))
+  const applicable = selected.filter(r => !config.disabledRules.includes(r) && inspectable(r))
+  const reason = r => config.disabledRules.includes(r) ? 'disabled in configuration' : SURFACE_LABEL[RULE_NEEDS[r] || 'repo']
+  const skippedRules = selected.filter(r => !applicable.includes(r)).map(rule => ({ rule, reason: reason(rule) }))
+  const groupOk = g => RULE_GROUPS[g].some(r => applicable.includes(r))
   const checked = groupNames.filter(groupOk)
   const skipped = groupNames.filter(g => !groupOk(g))
-  const whySkipped = g => SURFACE_LABEL[RULE_NEEDS[RULE_GROUPS[g][0]]] || 'no matching surface'
+  const whySkipped = g => [...new Set(skippedRules.filter(x => RULE_GROUPS[g].includes(x.rule)).map(x => x.reason))].join(', ')
+  const inconclusive = applicable.length === 0
+  const exitCode = policyFailures ? 3 : fails.length || (STRICT && warns.length) ? 1 : inconclusive ? 2 : 0
 
   if (flag('sarif') || outputFormat === 'sarif' || outputFormat === 'github') {
-    const mapped = kept.map(f => ({ ruleId: f.rule, severity: f.level, file: f.where || '.', message: f.msg }))
+    const mapped = kept.map(f => ({ ruleId: f.rule, severity: f.level, file: f.where || '.', line: f.line, message: f.msg }))
     console.log(flag('sarif') || outputFormat === 'sarif' ? formatSarif(mapped, VERSION) : formatGithub(mapped))
   } else if (JSON_OUT) {
     console.log(JSON.stringify({
-      scanned, profile, disabledRules: config.disabledRules, changedOnly: Boolean(changed), pass: fails.length === 0 && !(STRICT && warns.length),
+      scanned, profile, disabledRules: config.disabledRules, changedOnly: Boolean(changed), pass: exitCode === 0,
       failed: fails.length, warnings: warns.length,
       coverage: {
-        checked,
+        checked, applicable_rules: applicable, skipped_rules: skippedRules,
         not_applicable: skipped.map(g => ({ group: g, reason: whySkipped(g) })),
         note: 'not_applicable groups were never examined. They are not passes.',
       },
@@ -863,20 +882,12 @@ const run = async () => {
     }
   }
 
-  process.exit(policyFailures ? 3 : fails.length || (STRICT && warns.length) ? 1 : 0)
+  process.exit(exitCode)
 }
 
 if (argv.includes('--version')) {
   console.log(VERSION)
   process.exit(0)
-}
-if (['init', 'doctor', 'report', 'verify-claims', 'skill-new'].includes(argv[0])) {
-  const { runCommand } = await import('./commands.mjs')
-  process.exit(runCommand(argv[0], argv))
-}
-if (argv[0] && !argv[0].startsWith('-') && !['detect', 'baseline-waivers'].includes(argv[0])) {
-  console.error(`Unknown command: ${argv[0]}`)
-  process.exit(2)
 }
 if (argv.includes('--help') || argv.includes('-h')) {
   // assembled at runtime: printing a live directive would waive our own checks
@@ -886,7 +897,7 @@ ship detect — deterministic launch-readiness checks. No LLM, no key, no deps.
 
   npx ship-without-me detect                      auto-detect what to check
   npx ship-without-me detect --url https://...    check a deployed URL
-  npx ship-without-me detect --rules launch       one of 12 groups (see docs/rules.md)
+  npx ship-without-me detect --rules launch       select a rule group (see docs/rules.md)
   npx ship-without-me detect --json               machine-readable, for CI
   npx ship-without-me detect --strict             warnings fail the build too
   ship detect --changed [--base <revision>]       scope to working changes and optional branch diff
@@ -902,6 +913,15 @@ Waive a rule inline, with a reason — it applies only to that file or fetched U
 Exit 0 clean · 1 findings · 2 usage/nothing to check · 3 unapproved waiver
 `)
   process.exit(0)
+}
+
+if (['init', 'doctor', 'report', 'verify-claims', 'skill-new'].includes(argv[0])) {
+  const { runCommand } = await import('./commands.mjs')
+  process.exit(runCommand(argv[0], argv))
+}
+if (argv[0] && !argv[0].startsWith('-') && !['detect', 'baseline-waivers'].includes(argv[0])) {
+  console.error(`Unknown command: ${argv[0]}`)
+  process.exit(2)
 }
 
 run()

@@ -63,7 +63,7 @@ export function formatSarif(findings, version = '0.6.0') {
               {
                 physicalLocation: {
                   artifactLocation: { uri: encodeURI(f.file) },
-                  region: { startLine: Math.max(1, f.line || 1) },
+                  ...(f.line > 0 && { region: { startLine: f.line } }),
                 },
               },
             ],

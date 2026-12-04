@@ -4,6 +4,7 @@ import {
   parseMoneyToPaise,
   calculateBill,
   deriveBillStatus,
+  dueDateForTerms,
   validateBill,
   parseSimpleCsv,
   toCsv,
@@ -73,4 +74,11 @@ test('CSV parser preserves commas inside quoted cells', () => {
 test('CSV export quotes values when necessary', () => {
   const csv = toCsv([{ name: 'ABC, Garage' }], [{ label: 'Name', value: (row) => row.name }]);
   assert.equal(csv, 'Name\n"ABC, Garage"\n');
+});
+
+test('vendor terms advance calendar dates across month, year and leap-day boundaries', () => {
+  assert.equal(dueDateForTerms('2026-12-01', 30), '2026-12-31');
+  assert.equal(dueDateForTerms('2026-12-31', 1), '2027-01-01');
+  assert.equal(dueDateForTerms('2028-02-28', 1), '2028-02-29');
+  assert.equal(dueDateForTerms('2026-03-08', 0), '2026-03-08');
 });

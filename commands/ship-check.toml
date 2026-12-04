@@ -1,9 +1,9 @@
 description = "Run the deterministic launch-readiness checker on this repo or a URL"
 prompt = """
-Run the checker, then act on what it finds.
+Resolve the installed directory of this extension, substitute its absolute path below, and run the bundled checker from the project directory.
 
 ```bash
-npx ship-without-me detect {{args}}
+node "<installed extension directory>/cli/detect.mjs" detect {{args}}
 ```
 
 For each failure, load the skill that owns that rule group — `launch` → ship-ready-audit,

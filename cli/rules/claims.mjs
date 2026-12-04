@@ -1,4 +1,5 @@
-const FAILURE_OUTPUT_RE = /\b(?:FAIL(?:ED)?|AssertionError|TypeError|ReferenceError|ERR!|exit(?:\s+code)?\s*[:=]?\s*[1-9]\d*)\b/i;
+const FAILURE_OUTPUT_RE = /\b(?:FAIL(?:ED|URES?)?|AssertionError|TypeError|ReferenceError|ERR!|exit(?:\s+code)?\s*[:=]?\s*[1-9]\d*)\b/i;
+const ZERO_FAILURE_COUNT_RE = /\b0\s+(?:failed|failures?)\b|(?:^|[#ℹ,;])\s*fail(?:ed|ures?)?\s*[:=]?\s*0\b/gi;
 const UNVERIFIED_LABEL_RE = /\b(?:not verified|unverified)\b/i;
 
 /**
@@ -52,7 +53,7 @@ export function verifyClaimsMarkdown(claimsMarkdown, roadmapMarkdown = '') {
           fixHint: 'Paste the verbatim command output or mark the claim "not verified".',
         });
       }
-    } else if (FAILURE_OUTPUT_RE.test(actualOutput) && !explicitlyUnverified) {
+    } else if (FAILURE_OUTPUT_RE.test(actualOutput.replace(ZERO_FAILURE_COUNT_RE, ' ')) && !explicitlyUnverified) {
       issues.push({
         ruleId: 'claim-contradicts-output',
         severity: 'fail',

@@ -168,3 +168,9 @@ export function sanitizeRegistration(value) {
 export function monthKey(dateString) {
   return String(dateString || '').slice(0, 7);
 }
+
+export function dueDateForTerms(invoiceDate, termsDays = 0) {
+  const date = new Date(`${invoiceDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + Number(termsDays));
+  return date.toISOString().slice(0, 10);
+}

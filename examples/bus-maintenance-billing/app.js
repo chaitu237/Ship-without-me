@@ -10,6 +10,7 @@ import {
   parseSimpleCsv,
   sanitizeRegistration,
   monthKey,
+  dueDateForTerms,
 } from './lib/domain.mjs';
 import { seedState } from './lib/seed.mjs';
 
@@ -21,7 +22,6 @@ const pageTitle = document.querySelector('#page-title');
 const orgLabel = document.querySelector('#org-label');
 const toastRegion = document.querySelector('#toast-region');
 const announcer = document.querySelector('#form-announcer');
-let draftTimer = null;
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const uid = (prefix) => `${prefix}-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
@@ -318,22 +318,27 @@ function renderNewBill() {
     </section>`;
 
   const form = document.querySelector('#bill-form');
+  const due = form.querySelector('#dueDate');
+  const vendor = vendorById(draft.vendorId);
+  const followsTerms = !draft.dueDate || (vendor && draft.invoiceDate && draft.dueDate === dueDateForTerms(draft.invoiceDate, vendor.termsDays));
+  due.dataset.automatic = String(draft.autoDueDate ?? Boolean(followsTerms));
   document.querySelector('#back-bills').addEventListener('click', () => navigate('bills'));
   document.querySelector('#add-line').addEventListener('click', () => {
     document.querySelector('#line-items').insertAdjacentHTML('beforeend', renderLineItem({ id: uid('draft-line'), category: 'Part', description: '', quantity: '1', rate: '', gstRate: '18' }));
-    wireLineButtons(); updateBillSummary(); scheduleDraftSave();
+    wireLineButtons(); updateBillSummary(); saveDraft();
   });
   wireLineButtons();
   form.addEventListener('input', (event) => {
+    if (event.target === due) due.dataset.automatic = String(!due.value);
     if (event.target.id === 'notes') document.querySelector('#notes-count').textContent = event.target.value.length;
-    updateBillSummary(); scheduleDraftSave();
+    updateBillSummary(); saveDraft();
   });
   form.addEventListener('change', (event) => {
-    if (event.target.id === 'vendorId' && !document.querySelector('#dueDate').value) applyVendorTerms();
+    if (['vendorId', 'invoiceDate'].includes(event.target.id) && due.dataset.automatic === 'true') applyVendorTerms();
     if (event.target.id === 'taxMode' && event.target.value === 'none') {
       form.querySelectorAll('[data-line-field="gstRate"]').forEach((select) => { select.value = '0'; });
     }
-    updateBillSummary(); scheduleDraftSave();
+    updateBillSummary(); saveDraft();
   });
   form.addEventListener('submit', submitBill);
   document.querySelector('#discard-draft').addEventListener('click', () => {
@@ -343,12 +348,13 @@ function renderNewBill() {
 }
 
 function renderLineItem(line) {
-  return `<div class="line-item" data-line-id="${esc(line.id || uid('draft-line'))}">
-    <div class="field"><label>Type</label><select data-line-field="category"><option ${line.category === 'Part' ? 'selected' : ''}>Part</option><option ${line.category === 'Service' ? 'selected' : ''}>Service</option></select></div>
-    <div class="field description-field"><label>Description</label><input class="input" data-line-field="description" value="${esc(line.description)}" autocomplete="off" /></div>
-    <div class="field"><label>Qty</label><input class="input" data-line-field="quantity" type="number" inputmode="decimal" min="0.001" step="0.001" value="${esc(line.quantity)}" /></div>
-    <div class="field"><label>Rate (₹)</label><input class="input" data-line-field="rate" inputmode="decimal" value="${esc(line.rate)}" placeholder="0.00" /></div>
-    <div class="field"><label>GST</label><select data-line-field="gstRate">${[0,5,12,18,28].map((rate) => `<option value="${rate}" ${Number(line.gstRate) === rate ? 'selected' : ''}>${rate}%</option>`).join('')}</select></div>
+  const id = esc(line.id || uid('draft-line'));
+  return `<div class="line-item" data-line-id="${id}">
+    <div class="field"><label for="${id}-category">Type</label><select id="${id}-category" data-line-field="category"><option ${line.category === 'Part' ? 'selected' : ''}>Part</option><option ${line.category === 'Service' ? 'selected' : ''}>Service</option></select></div>
+    <div class="field description-field"><label for="${id}-description">Description</label><input class="input" id="${id}-description" data-line-field="description" value="${esc(line.description)}" autocomplete="off" /></div>
+    <div class="field"><label for="${id}-quantity">Qty</label><input class="input" id="${id}-quantity" data-line-field="quantity" type="number" inputmode="decimal" min="0.001" step="0.001" value="${esc(line.quantity)}" /></div>
+    <div class="field"><label for="${id}-rate">Rate (₹)</label><input class="input" id="${id}-rate" data-line-field="rate" inputmode="decimal" value="${esc(line.rate)}" placeholder="0.00" /></div>
+    <div class="field"><label for="${id}-gstRate">GST</label><select id="${id}-gstRate" data-line-field="gstRate">${[0,5,12,18,28].map((rate) => `<option value="${rate}" ${Number(line.gstRate) === rate ? 'selected' : ''}>${rate}%</option>`).join('')}</select></div>
     <button class="ghost-button compact remove-line" type="button" aria-label="Remove line">Remove</button>
     <div class="line-total" data-line-total style="grid-column:1/-1">Line total ₹0.00</div>
   </div>`;
@@ -359,7 +365,7 @@ function wireLineButtons() {
     button.onclick = () => {
       const all = document.querySelectorAll('.line-item');
       if (all.length === 1) { showToast('A bill needs at least one line item.'); return; }
-      button.closest('.line-item').remove(); updateBillSummary(); scheduleDraftSave();
+      button.closest('.line-item').remove(); updateBillSummary(); saveDraft();
     };
   });
 }
@@ -377,17 +383,20 @@ function collectDraft({ strict = false } = {}) {
   try { otherChargePaise = parseMoneyToPaise(get('otherCharge')); } catch { if (strict) throw new Error('Check the other charge amount.'); }
   return {
     vendorId: get('vendorId'), busId: get('busId'), invoiceNumber: get('invoiceNumber'), invoiceDate: get('invoiceDate'), dueDate: get('dueDate'),
+    autoDueDate: document.querySelector('#dueDate').dataset.automatic === 'true',
     jobCardNumber: get('jobCardNumber'), odometerKm: get('odometerKm'), taxMode: get('taxMode'), notes: get('notes'), deduction: get('deduction'), otherCharge: get('otherCharge'),
     deductionPaise, otherChargePaise, lines,
   };
 }
 
-function scheduleDraftSave() {
-  clearTimeout(draftTimer);
-  document.querySelector('#draft-note').textContent = 'Saving draft…';
-  draftTimer = setTimeout(() => {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft())); document.querySelector('#draft-note').textContent = 'Draft saved locally.'; } catch {}
-  }, 450);
+function saveDraft() {
+  const note = document.querySelector('#draft-note');
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft()));
+    note.textContent = 'Draft saved locally.';
+  } catch {
+    note.textContent = 'Draft could not be saved on this device.';
+  }
 }
 
 function updateBillSummary() {
@@ -412,10 +421,7 @@ function updateBillSummary() {
 function applyVendorTerms() {
   const vendor = vendorById(document.querySelector('#vendorId').value);
   const invoiceDate = document.querySelector('#invoiceDate').value;
-  if (!vendor || !invoiceDate) return;
-  const date = new Date(`${invoiceDate}T00:00:00`);
-  date.setDate(date.getDate() + Number(vendor.termsDays || 0));
-  document.querySelector('#dueDate').value = date.toISOString().slice(0, 10);
+  document.querySelector('#dueDate').value = vendor && invoiceDate ? dueDateForTerms(invoiceDate, vendor.termsDays) : '';
 }
 
 function clearErrors() {

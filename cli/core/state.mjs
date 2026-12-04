@@ -31,7 +31,7 @@ export function readState(rootDir) {
  * @param {string} rootDir
  * @param {Record<string, unknown>} state
  */
-export function writeState(rootDir, state) {
+export function writeState(rootDir, state, { createOnly = false } = {}) {
   const dir = path.join(rootDir, '.ship');
   fs.mkdirSync(dir, { recursive: true });
   const payload = {
@@ -42,7 +42,18 @@ export function writeState(rootDir, state) {
   const target = path.join(dir, 'state.json');
   const tmp = path.join(dir, `.state.${process.pid}.tmp`);
   fs.writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-  fs.renameSync(tmp, target);
+  if (createOnly) {
+    try {
+      fs.linkSync(tmp, target);
+    } catch (error) {
+      if (error.code === 'EEXIST') return null;
+      throw error;
+    } finally {
+      fs.unlinkSync(tmp);
+    }
+  } else {
+    fs.renameSync(tmp, target);
+  }
   return payload;
 }
 
