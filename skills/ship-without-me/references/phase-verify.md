@@ -11,3 +11,5 @@
    - `strict`: all 10 cases (invalid input, missing data, duplicate submit, expired auth, permission denied, network failure, dependency timeout, partial success, concurrent update, rollback).
 5. **Claim-table lint:** Run `ship verify-claims --plain`. It checks table consistency, not whether the command ran or the output is authentic; inspect the underlying evidence separately.
 6. **Re-check Phase 0c:** Verify the build does not trigger the upfront failure condition saved in `.ship/state.json`.
+
+7. **Record the verified revision:** Set `last_verified_commit` after verification only if the verified product changes are in a Git commit. For an uncommitted working tree or a new repository with no commit, omit the optional field if there is no prior verified commit. Keep the evidence in `.ship/CLAIMS.md` and recheck the affected artifacts when resuming.
