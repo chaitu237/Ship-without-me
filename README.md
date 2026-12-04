@@ -1,6 +1,6 @@
 # Ship-without-me
 
-> This checkout is a `1.0.0-rc.1` release candidate. The npm `latest` package can be an
+> This checkout is a `1.0.0-rc.2` release candidate. The npm `latest` package can be an
 > older release; to try these changes before publication, run `node cli/detect.mjs --help`
 > from this checkout or install its packed tarball locally.
 
@@ -162,8 +162,9 @@ node cli/detect.mjs detect --dir ../your-project --changed --base main
 node cli/detect.mjs verify-claims --dir ../your-project
 ```
 
-`ship init` creates local run state without overwriting an existing run. `ship doctor` and
-`ship report` inspect it; `ship skill-new <slug>` creates a starting skill and case.
+`ship init` creates local run state and preserves existing records. `ship doctor` checks
+that the saved state matches the bundled schema and that the companion files exist.
+`ship report` summarizes the run. `ship skill-new <slug>` creates a starting skill and case.
 `--sarif` and `--format github` provide machine-readable findings. A `.shiprc.json` can
 set `maxDepth`, `profile` (`spike`, `standard`, or `strict`), `disabledRules`, and
 relative path-prefix `ignore` entries. A strict profile applies strict mode. In a Git

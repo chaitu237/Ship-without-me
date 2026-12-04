@@ -236,6 +236,41 @@ test('structured annotations preserve known source lines', t => {
   assert.match(run(dir, 'detect', '--rules', 'img-missing-alt', '--format', 'github').stdout, /file=card.jsx,line=19,/)
 })
 
+test('doctor detects invalid checkpoints without rewriting prior state', t => {
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  assert.equal(run(dir, 'init').status, 0)
+  const statePath = path.join(dir, '.ship/state.json')
+  const valid = JSON.parse(fs.readFileSync(statePath, 'utf8'))
+  const invalid = {
+    ...valid,
+    current_phase: 'build',
+    last_verified_commit: null,
+    extra_note: 'should live in the brief',
+    updated_at: '2026-02-30T14:00:00Z',
+    waivers_added: [{ file: 'index.html', line: 0, ruleId: 'long-title', reason: 'reviewed' }]
+  }
+  delete invalid.mode
+  const original = JSON.stringify(invalid)
+  fs.writeFileSync(statePath, original)
+  const result = run(dir, 'doctor')
+  assert.equal(result.status, 1)
+  for (const expected of ['state.mode is required', 'state.current_phase must be one of',
+    'state.last_verified_commit must be string', 'unknown field "extra_note"', 'state.updated_at must be a date-time',
+    'state.waivers_added[0].line must be at least 1', 'state.waivers_added[0].approved is required']) {
+    assert.ok(result.stdout.includes(expected), result.stdout)
+  }
+  assert.equal(run(dir, 'init').status, 0)
+  assert.equal(run(dir, 'report').status, 0)
+  assert.equal(fs.readFileSync(statePath, 'utf8'), original)
+  fs.writeFileSync(statePath, JSON.stringify({
+    ...valid,
+    current_phase: 'complete',
+    updated_at: '2026-12-04T13:30:00+05:30',
+    waivers_added: [{ file: 'index.html', line: 1, ruleId: 'long-title', reason: 'reviewed', approved: false }]
+  }))
+  assert.equal(run(dir, 'doctor').status, 0)
+})
+
 test('a failed live fetch cannot pass a mixed selection by checking only local markup', async t => {
   const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   fixture(dir, 'index.html', '<html><body>Hello</body></html>')
