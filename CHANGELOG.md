@@ -18,6 +18,13 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- Fixed changed-file scans from monorepo subdirectories, live-rule coverage without a
+  response, and source locations in CI annotations. Entirely inapplicable selections exit 2.
+- Claim-table lint accepts zero-failure test summaries. Help is read-only, and rerunning
+  initialization restores missing companion files while preserving existing work.
+- Fixed FleetLedger draft recovery, accessible line-item labels, and calendar-date payment
+  terms. CI exercises the billing workflow in Chrome in UTC and Asia/Kolkata.
+
 - Waiver comments are scoped to the file or fetched URL they appear in, and the comment
   form is language-specific: `<!-- -->` in HTML (including fetched pages), start-of-line
   `//` / `/*` / JSDoc `*` in JS/TS/Go, `#` in Python/Ruby. A docs URL, HTML prose (`#`,

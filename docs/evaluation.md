@@ -95,7 +95,9 @@ This checkout provides offline case validation, trial planning and scoring of su
 observations. To collect behavioral evidence, run both conditions with an external provider
 adapter. The built-in `run` command exits with an error until an adapter is implemented.
 `score` compares the cases supplied and requires observations from both conditions on
-the same model. Release-wide behavioral coverage must be established separately.
+the same model. By default its exit status measures regressions. Add
+`--require-candidate-success` to require a successful candidate for every supplied case.
+Release-wide behavioral coverage must be established separately.
 
 ## Five conditions that make a result mean anything
 

@@ -23,6 +23,12 @@ jobs:
         run: npm run evals:release
       - name: Verify FleetLedger billing example
         run: npm test --prefix examples/bus-maintenance-billing
+      - name: Exercise FleetLedger in Chrome
+        if: matrix.node-version == 22
+        run: |
+          python3 -m venv "$RUNNER_TEMP/billing-browser"
+          "$RUNNER_TEMP/billing-browser/bin/pip" install playwright==1.58.0
+          "$RUNNER_TEMP/billing-browser/bin/python" examples/bus-maintenance-billing/tests/browser.py
       - name: Check generated rule reference
         run: |
           node scripts/gen-rules-doc.mjs

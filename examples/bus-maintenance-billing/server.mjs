@@ -43,5 +43,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, () => {
-  console.log(`Fleet Maintenance Billing running at http://localhost:${port}`);
+  console.log(`Fleet Maintenance Billing running at http://localhost:${server.address().port}`);
 });

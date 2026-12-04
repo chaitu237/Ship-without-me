@@ -16,8 +16,10 @@ or proof of a launch-ready application.
 example contributed in [pull request #7](https://github.com/chaitu237/Ship-without-me/pull/7).
 Run `npm test --prefix examples/bus-maintenance-billing` from the checkout. Its domain
 tests cover integer money, GST validation, unsafe totals, workflow status, duplicates
-and CSV handling. It is designed for a single trusted workstation. A complete browser
-workflow and authenticated multi-user persistence remain unverified.
+and CSV handling. It is designed for a single trusted workstation. The Chrome test in
+`examples/bus-maintenance-billing/tests/browser.py` covers draft recovery, vendor terms,
+and a new invoice through verification, approval, recorded payment and reload in UTC
+and Asia/Kolkata. Multi-user persistence remains outside the example's scope.
 
 A credible product-judgment comparison needs the same brief, recorded independent runs,
 their artifacts and commands, and explicit review of both outcomes. It has not yet been

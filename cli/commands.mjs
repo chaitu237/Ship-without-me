@@ -3,6 +3,16 @@ import path from 'node:path'
 import { readStateSafe, writeState, appendEvent, readEvents } from './core/state.mjs'
 import { verifyClaimsMarkdown } from './rules/claims.mjs'
 
+const runFiles = ['CLAIMS.md', 'DECISIONS.md', 'policy.json']
+
+function ensureFile(file, content) {
+  try {
+    fs.writeFileSync(file, content, { flag: 'wx' })
+  } catch (error) {
+    if (error.code !== 'EEXIST' || !fs.lstatSync(file).isFile()) throw error
+  }
+}
+
 // Evidence-table lint checks consistency, not whether commands ran or output is authentic.
 export function runCommand(command, argv) {
   const get = name => {
@@ -20,21 +30,19 @@ export function runCommand(command, argv) {
     const { state, error } = readStateSafe(root)
     if (error && ['doctor', 'report', 'init'].includes(command)) throw new Error(error)
     if (command === 'init') {
-      if (state !== null) { console.log('[OK] Existing run state preserved.'); return 0 }
       const profile = get('--profile') || 'standard'
       if (!['spike', 'standard', 'strict'].includes(profile)) throw new Error('Profile must be spike, standard, or strict')
       fs.mkdirSync(dir, { recursive: true })
-      writeState(root, { mode: 'without-me', profile, current_phase: 'phase-0-framing', selected_skills: ['ship-without-me'], completion_state: 'in-progress', open_critical_gaps: [], waivers_added: [] })
-      if (!fs.existsSync(claims)) fs.writeFileSync(claims, '| Claim | Command run | Actual output |\n| --- | --- | --- |\n')
-      const decisions = path.join(dir, 'DECISIONS.md')
-      if (!fs.existsSync(decisions)) fs.writeFileSync(decisions, '# Decisions\n\n')
-      const policy = path.join(dir, 'policy.json')
-      if (!fs.existsSync(policy)) {
-        const settings = Object.fromEntries(['spend', 'outbound_send', 'publish_registry', 'production_data', 'network_write', 'infra_mutation', 'physical_action'].map(key => [key, { allowed: false }]))
-        fs.writeFileSync(policy, JSON.stringify(settings, null, 2) + '\n')
+      const settings = Object.fromEntries(['spend', 'outbound_send', 'publish_registry', 'production_data', 'network_write', 'infra_mutation', 'physical_action'].map(key => [key, { allowed: false }]))
+      ensureFile(claims, '| Claim | Command run | Actual output |\n| --- | --- | --- |\n')
+      ensureFile(path.join(dir, 'DECISIONS.md'), '# Decisions\n\n')
+      ensureFile(path.join(dir, 'policy.json'), JSON.stringify(settings, null, 2) + '\n')
+      if (!state && writeState(root, { mode: 'without-me', profile, current_phase: 'phase-0-framing', selected_skills: ['ship-without-me'], completion_state: 'in-progress', open_critical_gaps: [], waivers_added: [] }, { createOnly: true })) {
+        appendEvent(root, { action: 'init', profile })
+        console.log('[OK] Initialized .ship/ run state.')
+      } else {
+        console.log('[OK] Existing run state preserved.')
       }
-      appendEvent(root, { action: 'init', profile })
-      console.log('[OK] Initialized .ship/ run state.')
       return 0
     }
     if (command === 'verify-claims') {
@@ -51,7 +59,9 @@ export function runCommand(command, argv) {
     if (command === 'doctor') {
       console.log(`[${Number(process.versions.node.split('.')[0]) >= 18 ? 'OK' : 'ERROR'}] Node ${process.version}`)
       console.log(`[${state ? 'OK' : 'WARN'}] ${state ? 'Run state found' : 'No run state; run ship init to create it'}`)
-      return state ? 0 : 1
+      const missing = runFiles.filter(name => !fs.lstatSync(path.join(dir, name), { throwIfNoEntry: false })?.isFile())
+      for (const name of missing) console.log(`[WARN] Missing .ship/${name}; run ship init to restore required files`)
+      return state && !missing.length ? 0 : 1
     }
     if (command === 'report') {
       const status = fs.existsSync(claims) ? verifyClaimsMarkdown(fs.readFileSync(claims, 'utf8'), fs.existsSync(roadmap) ? fs.readFileSync(roadmap, 'utf8') : '') : null

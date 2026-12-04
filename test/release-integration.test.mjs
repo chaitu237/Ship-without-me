@@ -22,9 +22,9 @@ test('behavioral evals require an adapter and paired score observations', t => {
   const result = evaluate('run', '--skill', 'ship-without-me', '--condition', 'baseline', '--model', 'fixture', '--max-usd', '1')
   assert.equal(result.status, 2)
   const scores = path.join(dir, 'scores.jsonl')
-  const score = rows => {
+  const score = (rows, ...args) => {
     fs.writeFileSync(scores, rows.map(row => JSON.stringify(row)).join('\n'))
-    return evaluate('score', '--in', scores).status
+    return evaluate('score', '--in', scores, ...args).status
   }
   const baseline = { model: 'fixture', skill: 'ship-without-me', case_id: 'example', condition: 'baseline', branch_correct: false }
   const candidate = { ...baseline, condition: 'candidate', branch_correct: true }
@@ -32,6 +32,9 @@ test('behavioral evals require an adapter and paired score observations', t => {
   assert.equal(score([candidate]), 2)
   assert.equal(score([baseline, { ...candidate, model: 'other' }]), 2)
   assert.equal(score([baseline, candidate]), 0)
+  assert.equal(score([baseline, candidate], '--require-candidate-success'), 0)
+  assert.equal(score([baseline, { ...candidate, branch_correct: false }]), 0)
+  assert.equal(score([baseline, { ...candidate, branch_correct: false }], '--require-candidate-success'), 1)
   assert.equal(score([{ ...baseline, branch_correct: true }, { ...candidate, branch_correct: false }]), 1)
 })
 
@@ -156,4 +159,93 @@ test('HTTP 404 and weak security header values produce findings', async t => {
   let out = ''; child.stdout.on('data', x => { out += x }); const code = await new Promise(resolve => child.on('close', resolve)); assert.equal(code, 1)
   const ids = JSON.parse(out).findings.map(x => x.rule)
   for (const id of ['bad-status', 'hsts', 'no-nosniff', 'no-csp', 'no-referrer-policy', 'no-frame-protection']) assert.ok(ids.includes(id), `${id}: ${out}`)
+})
+
+test('changed scans use the same paths as findings inside a monorepo package', t => {
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const app = path.join(dir, 'packages', 'billing')
+  const commit = message => git(dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', message)
+  git(dir, 'init', '-q')
+  fixture(app, 'schema.sql', 'CREATE TABLE invoice (amount INTEGER);')
+  git(dir, 'add', '.'); commit('base')
+  fixture(app, 'schema.sql', 'CREATE TABLE invoice (amount FLOAT);')
+  const check = (...options) => {
+    const result = scan(app, '--changed', '--rules', 'float-money', ...options)
+    assert.equal(result.status, 1)
+    assert.deepEqual(result.result.findings.map(f => f.where), ['schema.sql'])
+  }
+  check()
+  fixture(app, 'note.txt', 'untracked')
+  check()
+  git(dir, 'add', '.'); check(); commit('change')
+  check('--base', 'HEAD~1')
+})
+
+test('an explicit live rule without a fetched page is inconclusive', t => {
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fixture(dir, 'index.html', '<html><body>Hello</body></html>')
+  const live = scan(dir, '--rules', 'default-title')
+  assert.equal(live.status, 2)
+  assert.equal(live.result.pass, false)
+  assert.deepEqual(live.result.coverage.checked, [])
+  assert.deepEqual(live.result.coverage.skipped_rules.map(x => x.rule), ['default-title'])
+  const mixed = scan(dir, '--rules', 'default-title,img-missing-alt')
+  assert.equal(mixed.status, 0)
+  assert.deepEqual(mixed.result.coverage.applicable_rules, ['img-missing-alt'])
+  assert.ok(!mixed.result.coverage.checked.includes('launch'))
+})
+
+test('claim lint accepts zero failures and still rejects independent failure evidence', t => {
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  for (const [output, status] of [
+    ['12 passed, 0 failed', 0], ['# fail 0', 0], ['ℹ fail 0', 0], ['0 failures', 0],
+    ['12 passed, 1 failed', 3], ['# fail 10', 3], ['0 failed, exit code 2', 3], ['0 failures, 1 failure', 3],
+  ]) {
+    fixture(dir, '.ship/CLAIMS.md', `| Claim | Command run | Actual output |\n| --- | --- | --- |\n| Tests pass | npm test | ${output} |\n`)
+    assert.equal(run(dir, 'verify-claims').status, status, output)
+  }
+})
+
+test('requesting help never creates files, and init repairs only missing companions', t => {
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  for (const args of [['init'], ['skill-new', 'sample'], ['baseline-waivers', '--approve']]) {
+    assert.equal(run(dir, ...args, '--help').status, 0)
+    assert.deepEqual(fs.readdirSync(dir), [])
+  }
+  assert.equal(run(dir, 'init', '--profile', 'strict').status, 0)
+  const file = name => path.join(dir, '.ship', name)
+  const state = fs.readFileSync(file('state.json'), 'utf8')
+  const events = fs.readFileSync(file('events.jsonl'), 'utf8')
+  fs.writeFileSync(file('CLAIMS.md'), 'my existing evidence')
+  fs.unlinkSync(file('policy.json'))
+  assert.equal(run(dir, 'doctor').status, 1)
+  assert.equal(run(dir, 'init').status, 0)
+  assert.equal(run(dir, 'doctor').status, 0)
+  assert.equal(fs.readFileSync(file('CLAIMS.md'), 'utf8'), 'my existing evidence')
+  assert.equal(fs.readFileSync(file('state.json'), 'utf8'), state)
+  assert.equal(fs.readFileSync(file('events.jsonl'), 'utf8'), events)
+  assert.equal(JSON.parse(fs.readFileSync(file('policy.json'))).spend.allowed, false)
+})
+
+test('structured annotations preserve known source lines', t => {
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fixture(dir, 'card.jsx', '\n'.repeat(18) + 'const card = <img src="photo.png">')
+  const sarif = run(dir, 'detect', '--rules', 'img-missing-alt', '--sarif')
+  assert.equal(sarif.status, 1)
+  assert.equal(JSON.parse(sarif.stdout).runs[0].results[0].locations[0].physicalLocation.region.startLine, 19)
+  assert.match(run(dir, 'detect', '--rules', 'img-missing-alt', '--format', 'github').stdout, /file=card.jsx,line=19,/)
+})
+
+test('a failed live fetch cannot pass a mixed selection by checking only local markup', async t => {
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fixture(dir, 'index.html', '<html><body>Hello</body></html>')
+  const server = http.createServer((req, res) => res.destroy())
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => server.close())
+  const child = spawn(process.execPath, [cli, 'detect', '--dir', dir, '--json', '--rules', 'default-title,img-missing-alt', '--url', `http://127.0.0.1:${server.address().port}/`])
+  let stdout = ''; child.stdout.on('data', chunk => { stdout += chunk })
+  assert.equal(await new Promise(resolve => child.on('close', resolve)), 1)
+  const result = JSON.parse(stdout)
+  assert.equal(result.pass, false)
+  assert.ok(result.findings.some(f => f.rule === 'unreachable'))
+  assert.deepEqual(result.coverage.applicable_rules, ['img-missing-alt'])
 })

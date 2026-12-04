@@ -1,6 +1,6 @@
 # Ship-without-me
 
-> This checkout is a `1.0.0-rc.0` release candidate. The npm `latest` package can be an
+> This checkout is a `1.0.0-rc.1` release candidate. The npm `latest` package can be an
 > older release; to try these changes before publication, run `node cli/detect.mjs --help`
 > from this checkout or install its packed tarball locally.
 
@@ -36,6 +36,10 @@ not get a theme.
 /plugin marketplace add chaitu237/Ship-without-me
 /plugin install ship@ship-without-me
 ```
+
+The Claude plugin includes its matching CLI. Its skills run that CLI from the plugin
+installation directory with Node. For a manual run, pack the checkout with `npm pack`,
+install the resulting tarball in your project, and invoke `npm exec -- ship init` there.
 
 The plugin includes `/ship-without-me`, `/ship-with-me`, and `/ship-check`, with supporting
 skills available on demand.
@@ -152,8 +156,10 @@ npx ship-without-me detect --url https://…       # check a deployed site
 npx ship-without-me detect --rules launch,api    # one group
 npx ship-without-me detect --json                # for CI
 npx ship-without-me detect --strict              # warnings fail too
-npx ship-without-me detect --changed --base main  # local changes and commits since base
-npx ship-without-me verify-claims                # lint claims; does not run commands
+
+# Release candidate: run from the clone, with --dir pointing at your project.
+node cli/detect.mjs detect --dir ../your-project --changed --base main
+node cli/detect.mjs verify-claims --dir ../your-project
 ```
 
 `ship init` creates local run state without overwriting an existing run. `ship doctor` and
@@ -162,6 +168,9 @@ npx ship-without-me verify-claims                # lint claims; does not run com
 set `maxDepth`, `profile` (`spike`, `standard`, or `strict`), `disabledRules`, and
 relative path-prefix `ignore` entries. A strict profile applies strict mode. In a Git
 checkout, tracked files and unignored untracked files are scanned; symlinks are skipped.
+Live-page rules need a reachable URL. JSON coverage lists applicable and skipped rules
+for the selected scope. An entirely inapplicable selection exits 2 with `pass: false`.
+
 For `--changed --base <revision>`, the base revision must exist in the local clone.
 
 ```text

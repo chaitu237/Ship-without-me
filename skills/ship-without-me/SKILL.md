@@ -41,6 +41,13 @@ Derive the rigor level from the prompt and target environment before writing cod
   ├─ Profile: `strict`
   └─↳ Enforce `ship detect --strict`, zero unapproved waivers, full 10-case non-happy-path floor, and adversarial `must not` proofs.
 
+## Running the bundled CLI
+
+In Claude Code, invoke `node "${CLAUDE_PLUGIN_ROOT}/cli/detect.mjs"` wherever this
+skill or a reference says `ship`. Run it in the consuming project. In other hosts,
+resolve `../../cli/detect.mjs` from this installed skill's directory and invoke it
+with Node, or use the executable installed from the same package version.
+
 ## Core Loop
 
 1. **Initialize or Resume:** Check `.ship/state.json`. If present, resume from `current_phase` and `last_verified_commit` without redoing verified phases. Otherwise run `ship init` and load `references/phase-0-framing.md`.

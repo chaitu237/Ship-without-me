@@ -197,9 +197,12 @@ function score () {
   for (const k of deletion) console.log(`  · ${k}  baseline already reached the right branch`)
   for (const k of wrongDerivation) console.log(`  ✗ ${k}  candidate worse than baseline`)
 
-  const gated = wrongDerivation.length === 0
-  console.log(gated ? '\ngate: PASS' : '\ngate: FAIL — a candidate is worse than its baseline')
-  return gated ? 0 : 1
+  const regressionFree = wrongDerivation.length === 0
+  const successful = works.length + deletion.length
+  console.log(`\nregression gate: ${regressionFree ? 'PASS' : 'FAIL'}`)
+  console.log(`candidate successful on ${successful} of ${byCase.size} supplied cases`)
+  const requireSuccess = process.argv.includes('--require-candidate-success')
+  return regressionFree && (!requireSuccess || successful === byCase.size) ? 0 : 1
 }
 
 const exit = { validate, plan, run, score }[cmd]
