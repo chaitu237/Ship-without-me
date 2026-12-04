@@ -50,7 +50,7 @@ with Node, or use the executable installed from the same package version.
 
 ## Core Loop
 
-1. **Initialize or Resume:** Check `.ship/state.json`. If present, resume from `current_phase` and `last_verified_commit` without redoing verified phases. Otherwise run `ship init` and load `references/phase-0-framing.md`.
+1. **Initialize or Resume:** If `.ship/state.json` is absent, run `ship init` and load `references/phase-0-framing.md`. If it exists, resume from `current_phase`. Reuse verification evidence only when it still applies to the current artifacts. Rerun affected checks when the checkout or evidence changes.
 2. **Frame Failure First (Phase 0c):** Write one concrete sentence naming what would make the product *technically complete and practically useless*. Save it to `.ship/state.json`.
 3. **Build with Decisions Logged:** Load `references/phase-build.md`. Take sensible defaults without asking routine questions; record every architectural choice and rationale in `.ship/DECISIONS.md`.
 4. **Verify by Evidence, Not Assertion:** Load `references/phase-verify.md`. Run applicable checks, execute real verification commands, record their output, and lint `.ship/CLAIMS.md`. Table lint cannot verify that commands actually ran.

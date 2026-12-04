@@ -6,4 +6,4 @@
    1. **Needs your attention first** (open critical gaps, `unverified (env-blocked)` items, any waivers needing approval).
    2. **Verification summary** (exact pass/fail counts from `ship detect --strict` and `ship verify-claims`).
    3. **Key decisions** (2–4 highest-impact entries from `.ship/DECISIONS.md`).
-4. **Checkpoint:** Update `.ship/state.json` to `current_phase: "complete"` and final `completion_state`.
+4. **Checkpoint:** Update `.ship/state.json` to `current_phase: "complete"` and final `completion_state`. Record open critical gaps using the schema’s `open_critical_gaps` field. Leave verification details in `.ship/CLAIMS.md`.

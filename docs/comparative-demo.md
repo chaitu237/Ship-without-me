@@ -21,6 +21,6 @@ and CSV handling. It is designed for a single trusted workstation. The Chrome te
 and a new invoice through verification, approval, recorded payment and reload in UTC
 and Asia/Kolkata. Multi-user persistence remains outside the example's scope.
 
-A credible product-judgment comparison needs the same brief, recorded independent runs,
-their artifacts and commands, and explicit review of both outcomes. It has not yet been
-completed here.
+The [Treasurer CSV comparison](treasurer-comparison.md) records a separate experiment with
+the same brief in three trials with the skill pack and three without. It includes browser
+results, detector differences, and limits on what the test establishes.
